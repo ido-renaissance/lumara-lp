@@ -419,7 +419,7 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
 fbq('init', '1081100391134808');
 fbq('init', '5715042662053445');
 fbq('track', 'PageView');
-fbq('track', 'Lead');
+/* [2026-11-30] Lead now fires on the quiz submit (assets/quiz.js), before Calendly; a booking fires Schedule only. */
 </script>
 <noscript><img height="1" width="1" style="display:none"
 src="https://www.facebook.com/tr?id=1081100391134808&ev=PageView&noscript=1"/></noscript>
@@ -925,7 +925,7 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
   </div>
 </footer>
 
-<!-- Qualified confirmation page: Schedule fires here and ONLY here.
+<!-- Qualified confirmation page: Schedule fires here, unless the quiz already sent it on the booking (?sch=1, quiz.js).
      The unqualified twin at /confirm-1/ must not contain this line. -->
 <script>
   /* Once per booking, not once per page load: a refresh or a back-button
@@ -934,6 +934,7 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
      count twice than to miss the booking. */
   (function () {
     if (typeof fbq !== "function") return;
+    if (/[?&]sch=1(&|$)/.test(location.search)) return;   /* [2026-11-30] the quiz already sent Schedule on the booking */
     try {
       if (sessionStorage.getItem("lp_schedule_fired")) return;
       sessionStorage.setItem("lp_schedule_fired", "1");

@@ -74,7 +74,8 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
 fbq('init', '1081100391134808');
 fbq('init', '5715042662053445');
 fbq('track', 'PageView');
-fbq('track', 'Lead');
+/* [2026-11-30] Lead now fires on the quiz submit (assets/quiz.js), before Calendly; a booking fires Schedule only. */
+fbq('track', 'Schedule');
 </script>
 <noscript><img height="1" width="1" style="display:none"
 src="https://www.facebook.com/tr?id=1081100391134808&ev=PageView&noscript=1"/></noscript>
