@@ -29,6 +29,19 @@
   var NQ = 5;   /* steps: 1 name, 2 email, 3 phone, 4 accredited, 5 invest (+ submit) */
   var RADIO = { 4: ["accredited", ["yes", "not_sure"]], 5: ["invest", ["25-50k", "50-100k", "100k+"]] };
 
+  /* [2026-12-01] fetch keepalive first: ad blockers drop navigator.sendBeacon (request type "ping"), which lost the test fills
+     from a blocker-equipped browser; sendBeacon stays as the fallback. text/plain + no-cors = no preflight. */
+  function post(url, obj) {
+    var body = JSON.stringify(obj);
+    try {
+      if (window.fetch) {
+        fetch(url, { method: "POST", body: body, keepalive: true, mode: "no-cors", headers: { "Content-Type": "text/plain" } })
+          .catch(function () { try { navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: "text/plain" })); } catch (e) {} });
+        return;
+      }
+    } catch (e) {}
+    try { navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: "text/plain" })); } catch (e) {}
+  }
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return "lq-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
@@ -65,11 +78,10 @@
     } else if (window.console) {
       console.info("[lumara-quiz] preview host, Lead not sent:", data, { eventID: eventID });
     }
-    if (on && CAPI_ENDPOINT && navigator.sendBeacon) {
-      var body = { event_id: eventID, event_source_url: location.href, name: a.name, email: a.email, phone: a.phone,
-                   accredited: a.accredited, invest: a.invest,
-                   fbp: cookie("_fbp"), fbc: cookie("_fbc"), fbclid: new URLSearchParams(location.search).get("fbclid") || "" };
-      try { navigator.sendBeacon(CAPI_ENDPOINT, new Blob([JSON.stringify(body)], { type: "text/plain" })); } catch (e) {}
+    if (on && CAPI_ENDPOINT) {
+      post(CAPI_ENDPOINT, { event_id: eventID, event_source_url: location.href, name: a.name, email: a.email, phone: a.phone,
+                            accredited: a.accredited, invest: a.invest,
+                            fbp: cookie("_fbp"), fbc: cookie("_fbc"), fbclid: new URLSearchParams(location.search).get("fbclid") || "" });
     }
     return on;
   }
@@ -85,12 +97,7 @@
     q.scheduleEventID = eventID;
     /* [2026-12-01] tell our worker WHO booked (the quiz email + the quiz event_id), so the follow-up stops for them. Calendly's
        postMessage carries opaque URIs only, so the page's own booked-beacon cannot name the person. Live host only. */
-    if (live() && q.email && navigator.sendBeacon) {
-      try {
-        navigator.sendBeacon(BOOKED_ENDPOINT, new Blob([JSON.stringify({ invitee_email: q.email, quiz_event_id: q.eventID || "",
-          source: "lumara_quiz" })], { type: "text/plain" }));
-      } catch (e) {}
-    }
+    if (live() && q.email) post(BOOKED_ENDPOINT, { invitee_email: q.email, quiz_event_id: q.eventID || "", source: "lumara_quiz" });
     if (live() && typeof window.fbq === "function") {
       window.fbq("track", "Schedule", data, { eventID: eventID });
       try { sessionStorage.setItem("lp_schedule_fired", "1"); } catch (e) {}
