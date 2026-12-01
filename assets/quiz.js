@@ -12,11 +12,18 @@
    On calendly.event_scheduled (booking made in the inline widget): Meta Schedule fires ONCE, here, with its own eventID;
    the page's listener then goes to /confirmation-page/?sch=1, and that page skips its own Schedule when sch=1.
    Off lumaralp.com (previews, localhost) pixel calls are logged, not sent, unless window.LUMARA_QUIZ_FORCE_PIXEL is
-   true (QA stubs fbq and sets it). Nothing is stored in the browser except the once-per-booking Schedule flag. */
+   true (QA stubs fbq and sets it). Nothing is stored in the browser except the once-per-booking Schedule flag.
+   [2026-12-01] On a live submit the answers are also beaconed to our worker (/preipo/quiz) and, on a booking, the quiz email to
+   /preipo/booked-beacon: the middle-of-funnel follow-up for people who answer but don't book. */
 (function () {
   "use strict";
   var CALENDLY_URL = window.CALENDLY_URL || "https://calendly.com/d/cyt6-fj4-nj7/discovery-call-with-collins-investment-partners";
-  var CAPI_ENDPOINT = "";   /* e.g. "https://<worker>/preipo/lead"; empty = browser pixel only (CAPI not live yet) */
+  /* [2026-12-01, Pre-IPO ads pipeline (Aside aU8jrrt2vogDQV1H), Ido #ipo-ads "make sure our middle of funnel is strong for those who
+     fill out the form but didn't book"] The quiz answers go to our comms worker, which stores them (comms.preipo_event 'quiz_submit')
+     so the people who answer and then don't book get the email / call / text follow-up. It does NOT call Meta yet: when the server
+     Lead is built (capi/lead-capi.mjs) it reuses this same beacon and event_id. Empty = nothing leaves the browser but the pixel. */
+  var CAPI_ENDPOINT = "https://comms-orchestration.renaissance-84e.workers.dev/preipo/quiz";
+  var BOOKED_ENDPOINT = "https://comms-orchestration.renaissance-84e.workers.dev/preipo/booked-beacon";
   var LIVE_HOSTS = { "lumaralp.com": 1, "www.lumaralp.com": 1 };
   var INVEST_50K = { "25-50k": "No", "50-100k": "Yes", "100k+": "Yes" };   /* Collins' a2: "$50,000 or more" Yes/No */
   var NQ = 5;   /* steps: 1 name, 2 email, 3 phone, 4 accredited, 5 invest (+ submit) */
@@ -76,6 +83,14 @@
     var q = window.__lumaraQuizLast || {}, eventID = "sch-" + (q.eventID || uuid());
     var data = { content_name: "Lumara discovery call" };
     q.scheduleEventID = eventID;
+    /* [2026-12-01] tell our worker WHO booked (the quiz email + the quiz event_id), so the follow-up stops for them. Calendly's
+       postMessage carries opaque URIs only, so the page's own booked-beacon cannot name the person. Live host only. */
+    if (live() && q.email && navigator.sendBeacon) {
+      try {
+        navigator.sendBeacon(BOOKED_ENDPOINT, new Blob([JSON.stringify({ invitee_email: q.email, quiz_event_id: q.eventID || "",
+          source: "lumara_quiz" })], { type: "text/plain" }));
+      } catch (e) {}
+    }
     if (live() && typeof window.fbq === "function") {
       window.fbq("track", "Schedule", data, { eventID: eventID });
       try { sessionStorage.setItem("lp_schedule_fired", "1"); } catch (e) {}
@@ -179,7 +194,7 @@
       if (btn) { btn.disabled = true; btn.textContent = "Opening the calendar..."; }
       var eventID = uuid(), url = calendlyUrl(a);
       var sent = fireLead(a, eventID);
-      window.__lumaraQuizLast = { eventID: eventID, calendlyUrl: url, pixelSent: sent, answers: answers(a) };
+      window.__lumaraQuizLast = { eventID: eventID, calendlyUrl: url, pixelSent: sent, answers: answers(a), email: a.email };
       openCalendly(form, url);
     });
     /* clear an error while the visitor types or picks ("input"), never on blur ("change"): a blur-time clear shifts the
