@@ -1,9 +1,10 @@
-/* Lumara quiz funnel v2 [2026-11-30, Brian Johnson's 5 questions, #ipo-ads 11-30; Asana 1220918481857694]
-   Five questions, one per screen, BEFORE the Calendly booking (Brian's list, exactly):
-     1 name, 2 email, 3 phone (-> Calendly a3, E.164),
-     4 accredited (yes / not_sure)            -> Calendly a1 ("Yes" only)
-     5 invest ($25-50K / $50-100K / $100K+)   -> Calendly a2 ("$50,000 or more": Yes/No)
-   On a valid submit (question 5):
+/* Lumara quiz funnel v3 [2026-12-02, one-screen form, Asana 1220918481857694; v2 2026-11-30 was one question per screen]
+   Five fields on ONE screen, one submit, BEFORE the Calendly booking:
+     name, email, phone (-> Calendly a3, E.164),
+     accredited (yes / no)                    -> Calendly a1 ("Yes" only)
+     invest ($25K / $50K-$100K / $250K+)      -> Calendly a2 ("at least $50,000?": "Yes" for $50K and up;
+       values 25-50k / 50-100k / 250k+          [2026-12-02] not prefilled for $25K, the lead answers it)
+   On a valid submit:
      1. Meta Lead fires ONCE, here, with an eventID (fbq track Lead -> both pixels inited on the page; Brian's dataset is
         "Lumara LP" 5715042662053445). The same eventID goes to the CAPI endpoint (when CAPI_ENDPOINT is set) so Meta
         dedupes browser + server.
@@ -25,9 +26,10 @@
   var CAPI_ENDPOINT = "https://comms-orchestration.renaissance-84e.workers.dev/preipo/quiz";
   var BOOKED_ENDPOINT = "https://comms-orchestration.renaissance-84e.workers.dev/preipo/booked-beacon";
   var LIVE_HOSTS = { "lumaralp.com": 1, "www.lumaralp.com": 1 };
-  var INVEST_50K = { "25-50k": "No", "50-100k": "Yes", "100k+": "Yes" };   /* Collins' a2: "$50,000 or more" Yes/No */
-  var NQ = 5;   /* steps: 1 name, 2 email, 3 phone, 4 accredited, 5 invest (+ submit) */
-  var RADIO = { 4: ["accredited", ["yes", "not_sure"]], 5: ["invest", ["25-50k", "50-100k", "100k+"]] };
+  var INVEST_50K = { "50-100k": "Yes", "250k+": "Yes", "100k+": "Yes" };   /* Collins' a2: "at least $50,000?". Our minimum is $25,000, so
+                                                              $25-50K is not prefilled (the lead answers); never prefill "Yes" for it. */
+  var FIELDS = ["name", "email", "phone", "accredited", "invest"];   /* validation + focus order */
+  var RADIO = { accredited: ["yes", "no"], invest: ["25-50k", "50-100k", "250k+"] };
 
   /* [2026-12-01] fetch keepalive first: ad blockers drop navigator.sendBeacon (request type "ping"), which lost the test fills
      from a blocker-equipped browser; sendBeacon stays as the fallback. text/plain + no-cors = no preflight. */
@@ -62,7 +64,8 @@
     /* encodeURIComponent, not URLSearchParams: Calendly's widget re-encodes a "+" literally ("Qa+Tester") */
     var p = [["hide_gdpr_banner", "1"], ["name", a.name], ["email", a.email]];
     if (a.accredited === "yes") p.push(["a1", "Yes"]);   /* "Not sure": left for the lead to answer on Calendly */
-    p.push(["a2", INVEST_50K[a.invest]], ["a3", a.phone]);
+    if (INVEST_50K[a.invest]) p.push(["a2", INVEST_50K[a.invest]]);
+    p.push(["a3", a.phone]);
     new URLSearchParams(location.search).forEach(function (v, k) { if (/^utm_(source|medium|campaign|content|term)$/.test(k)) p.push([k, v]); });
     return CALENDLY_URL + (CALENDLY_URL.indexOf("?") === -1 ? "?" : "&") +
       p.map(function (kv) { return encodeURIComponent(kv[0]) + "=" + encodeURIComponent(kv[1]); }).join("&");
@@ -129,13 +132,10 @@
     return { name: v("name").replace(/\s+/g, " "), email: v("email").toLowerCase(), phoneRaw: v("phone"),
              accredited: v("accredited"), invest: v("invest") };
   }
-  function validStep(form, a, step) {
-    if (RADIO[step]) {
-      var q = RADIO[step];
-      return setErr(form, q[0], q[1].indexOf(a[q[0]]) !== -1 ? "" : "Please choose one.");
-    }
-    if (step === 1) return setErr(form, "name", a.name.length < 2 ? "Please enter your full name." : "");
-    if (step === 2) return setErr(form, "email", /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email) ? "" : "Please enter a valid email.");
+  function validField(form, a, name) {
+    if (RADIO[name]) return setErr(form, name, RADIO[name].indexOf(a[name]) !== -1 ? "" : "Please choose one.");
+    if (name === "name") return setErr(form, "name", a.name.length < 2 ? "Please enter your full name." : "");
+    if (name === "email") return setErr(form, "email", /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email) ? "" : "Please enter a valid email.");
     a.phone = phoneE164(a.phoneRaw);
     return setErr(form, "phone", a.phone ? "" : "Please enter a valid phone number.");
   }
@@ -163,39 +163,17 @@
 
   function wire(form) {
     form.setAttribute("novalidate", "");
-    form.classList.add("is-steps");
-    var steps = form.querySelectorAll("[data-step]");
-    var back = form.querySelector("[data-q-back]"), next = form.querySelector("[data-q-next]");
-    var bar = form.querySelector("[data-q-bar]"), count = form.querySelector("[data-q-count]");
-    var cur = 1, timer = null;
-
-    function show(n, focus) {
-      cur = n;
-      steps.forEach(function (s) { s.hidden = Number(s.getAttribute("data-step")) !== n; });
-      if (back) back.hidden = n === 1;
-      if (next) next.hidden = n === NQ;   /* question 5 has the submit button */
-      if (count) count.textContent = "Question " + n + " of " + NQ;
-      if (bar) bar.style.width = Math.round(((n - 1) / NQ) * 100) + "%";
-      if (focus) {
-        var el = form.querySelector('[data-step="' + n + '"] input:checked') || form.querySelector('[data-step="' + n + '"] input');
-        if (el && el.focus) el.focus({ preventScroll: true });
-      }
-    }
-    function advance() {
-      clearTimeout(timer);
-      if (!validStep(form, read(form), cur)) return false;
-      if (cur < NQ) show(cur + 1, true);
-      return true;
-    }
-    if (back) back.addEventListener("click", function () { clearTimeout(timer); if (cur > 1) show(cur - 1, true); });
-    if (next) next.addEventListener("click", advance);
-
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (form.getAttribute("data-sent")) return;   /* one Lead per page view */
-      if (cur < NQ) { advance(); return; }          /* Enter on questions 1-4 = Next */
-      var a = read(form);
-      for (var s = 1; s <= NQ; s++) if (!validStep(form, a, s)) { show(s, true); return; }
+      var a = read(form), firstBad = null;
+      FIELDS.forEach(function (n) { if (!validField(form, a, n) && !firstBad) firstBad = n; });
+      if (firstBad) {
+        var el = form.querySelector('input[name="' + firstBad + '"]');
+        if (el && el.focus) el.focus({ preventScroll: true });
+        if (el && el.scrollIntoView) el.closest(".q-row").scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       form.setAttribute("data-sent", "1");
       var btn = form.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = "Opening the calendar..."; }
@@ -205,16 +183,10 @@
       openCalendly(form, url);
     });
     /* clear an error while the visitor types or picks ("input"), never on blur ("change"): a blur-time clear shifts the
-       layout under the pointer and the first click on the submit button misses it. A pick on question 4 moves on;
-       question 5 waits for the submit button. */
+       layout under the pointer and the first click on the submit button misses it. */
     form.querySelectorAll("input").forEach(function (f) {
       f.addEventListener("input", function () { setErr(form, f.name, ""); });
-      if (f.type === "radio") f.addEventListener("click", function () {
-        clearTimeout(timer);
-        timer = setTimeout(function () { if (cur < NQ && RADIO[cur] && RADIO[cur][0] === f.name) advance(); }, 280);
-      });
     });
-    show(1, false);
   }
 
   function init() { document.querySelectorAll("form[data-lumara-quiz]").forEach(wire); }

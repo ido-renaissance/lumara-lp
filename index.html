@@ -80,7 +80,17 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .hero .lede{margin-top:22px;max-width:30em;font-size:19px;line-height:1.6;color:var(--ink-2)}
 .hero .acts{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin-top:34px}
 .hero .facts{margin-top:22px;font-size:16px;color:var(--dim)}
-.hero .cobrand{margin-top:14px;font-size:14px;letter-spacing:.01em}
+.hero .cobrand{margin-top:14px;font-size:14px;letter-spacing:.01em;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.hero .cobrand img{display:block;width:auto;height:48px}
+/* [2026-12-02] everything centered (Ido): hero text is one centered column on a light panel over the photo; the Collins
+   logo sits in the hero under the co-brand line. #book is one centered column: heading, steps, then the form. */
+.hero-main>div{max-width:720px;margin:0 auto;text-align:center;background:rgba(255,255,255,.88);border-radius:24px;padding:36px 44px 32px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.hero .lede{margin-left:auto;margin-right:auto}
+.hero .acts{justify-content:center}
+.hero .cobrand{flex-direction:column;justify-content:center;gap:10px;margin-top:20px}
+.hero .cobrand img{height:56px}
+.hero-photo{width:100%;left:0}
+.hero-photo img{-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent 96%);mask-image:linear-gradient(180deg,#000 66%,transparent 96%)}
 
 /* logo wall */
 .wall{position:relative;border-bottom:1px solid var(--line)}
@@ -144,40 +154,40 @@ h2.h{margin-top:12px;font:600 clamp(32px,3.6vw,48px)/1.12 var(--serif);letter-sp
 .cal-fallback{display:none;padding:80px 24px;text-align:center;color:var(--ink)}
 .cal-fallback.on{display:block}
 .cal-fallback p{margin-bottom:20px}
-.quiz{padding:30px 30px 26px;display:grid;gap:16px;color:var(--ink)}
-.quiz .q-head{font:600 20px/1.3 var(--serif);margin-bottom:4px}
-.quiz .q-row{display:grid;gap:7px;border:0;padding:0;margin:0;min-width:0}
+/* [2026-12-02] #book = one centered column (heading, steps, form), desktop and mobile */
+.book .grid{grid-template-columns:minmax(0,1fr);gap:40px;max-width:760px;margin:0 auto;justify-items:center;text-align:center}
+.book .sec-head{margin:0 auto;text-align:center}
+.book .sec-head p{margin-left:auto;margin-right:auto}
+.book ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.book li{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;text-align:center;gap:10px;padding:20px 16px}
+.book .cal-card{width:100%;max-width:620px;margin:0 auto}
+.book .cal-card.is-cal{max-width:1000px}
+.book .grid:has(.cal-card.is-cal){max-width:1040px}
+.quiz{padding:30px 30px 26px;display:grid;gap:16px;color:var(--ink);text-align:center}
+.quiz .q-head{font:600 21px/1.3 var(--serif);margin-bottom:2px}
+.quiz .q-row{display:grid;gap:7px;border:0;padding:0;margin:0;min-width:0;justify-items:center}
 .quiz label,.quiz legend{font-weight:600;font-size:15px;padding:0}
-.quiz input[type=text],.quiz input[type=email],.quiz input[type=tel]{width:100%;font:400 17px var(--sans);color:var(--ink);background:#fff;border:1.5px solid var(--line-2);border-radius:10px;padding:13px 14px}
+.quiz .q-q{font:600 16px/1.3 var(--sans);color:var(--ink);margin:0 auto 2px}
+.quiz legend.q-q{margin-bottom:8px}
+.quiz input[type=text],.quiz input[type=email],.quiz input[type=tel]{width:100%;font:400 17px var(--sans);color:var(--ink);background:#fff;border:1.5px solid var(--line-2);border-radius:10px;padding:13px 14px;text-align:center}
 .quiz input:focus-visible{outline:none;border-color:var(--blue-ink);box-shadow:0 0 0 3px var(--blue-soft)}
 .quiz [aria-invalid=true]{border-color:#b42318}
-.quiz .q-opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.quiz .q-opts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .quiz .q-opts label{position:relative;font-weight:500;cursor:pointer}
 .quiz .q-opts input{position:absolute;opacity:0;width:1px;height:1px}
-.quiz .q-opts span{display:inline-block;padding:11px 18px;border:1.5px solid var(--line-2);border-radius:999px;background:#fff;font-size:16px}
+.quiz .q-opts span{display:inline-block;padding:11px 20px;border:1.5px solid var(--line-2);border-radius:999px;background:#fff;font-size:16px}
 .quiz .q-opts input:checked+span{border-color:var(--blue-ink);background:var(--blue-soft);color:var(--blue-ink)}
 .quiz .q-opts input:focus-visible+span{box-shadow:0 0 0 3px var(--blue-soft)}
 .quiz .q-err{color:#b42318;font-size:14px;min-height:0}
 .quiz .q-err:empty{display:none}
-.quiz .q-submit{margin-top:6px;width:100%}
+.quiz .q-submit{margin-top:6px;width:100%;justify-content:center}
 .quiz .q-submit[disabled]{opacity:.7;cursor:wait}
 .quiz .q-note{font-size:13px;color:var(--faint);line-height:1.45}
 .quiz .q-note a{color:var(--blue-ink);text-decoration:underline}
 .cal-card{min-height:0}
 .cal-card.is-cal{min-height:700px}
-.cal-mount[hidden],.quiz[hidden]{display:none}
-@media (max-width:560px){.quiz{padding:22px 18px 20px}}
-.quiz .q-progress{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--faint)}
-.quiz .q-bar{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
-.quiz .q-bar i{display:block;height:100%;width:0;background:var(--blue-ink);transition:width .25s}
-.quiz .q-count{white-space:nowrap}
-.quiz legend,.quiz .q-q{font:600 20px/1.3 var(--serif);margin-bottom:6px}
-.quiz .q-step[hidden],.quiz [hidden]{display:none}
-.quiz .q-nav{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.quiz .q-back{background:none;border:0;padding:10px 0;font:500 15px var(--sans);color:var(--ink-2);cursor:pointer}
-.quiz .q-back[hidden]{visibility:hidden;display:inline-block}
-.quiz .q-next{margin-left:auto}
-.quiz:not(.is-steps) .q-nav,.quiz:not(.is-steps) .q-progress{display:none}
+.cal-mount[hidden],.quiz[hidden],.quiz [hidden]{display:none}
+@media (max-width:560px){.quiz{padding:22px 18px 20px;gap:14px}.quiz .q-opts span{padding:10px 15px;font-size:15px}}
 
 
 /* case studies */
@@ -309,7 +319,7 @@ footer .legal strong{color:var(--dim)}
   .hero-photo{position:relative;top:auto;width:100%;height:min(52vw,460px);order:-1}
   .hero-photo img{object-position:var(--pos-m,50% 35%);-webkit-mask-image:linear-gradient(180deg,#000 70%,transparent);mask-image:linear-gradient(180deg,#000 70%,transparent)}
   .hero-main{padding-top:8px;padding-bottom:64px}
-  .hero-main>div{max-width:680px}
+  .hero-main>div{max-width:680px;background:none;padding:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
   .stats .wrap{grid-template-columns:repeat(3,1fr)}
   .stat:nth-child(4){border-left:0;padding-left:0}
   .stat:nth-child(n+4){border-top:1px solid var(--line)}
@@ -325,7 +335,9 @@ footer .legal strong{color:var(--dim)}
   .top .btn .lg{display:none}
   .logo-mark{width:28px;height:28px}.logo-name{font-size:19px}.logo-sub{font-size:10px;letter-spacing:.05em}
   .lead-in{padding-top:64px}
-  .hero-photo{height:300px}
+  .hero-photo{height:230px}
+  .book ul{grid-template-columns:minmax(0,1fr)}
+  .hero .cobrand img{height:46px}
   .hero h1{font-size:clamp(34px,9.6vw,44px)}
   .hero .lede{font-size:17.5px}
   .hero .acts .btn{width:100%}
@@ -420,9 +432,9 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
       <div class="acts">
         <button class="btn" data-book>Book your 15-minute consultation <span class="arr">→</span></button>
       </div>
+      <p class="facts cobrand"><span>In partnership with Collins Investment Partners LP</span><img src="assets/logos/collins-investment-partners.svg" alt="Collins Investment Partners LP logo" width="220" height="64" decoding="async"></p><!-- [2026-11-30] Ido: hero co-brand, exact wording; the logo blocks lower down stay; [2026-12-02] moved under the CTA so it is on the first screen on mobile -->
       <p class="facts">Free consultation. No commitment.</p>
       <p class="facts" style="margin-top:6px"><span class="avail">Available for <strong>6 new investors</strong> this month.</span></p>
-      <p class="facts cobrand">In partnership with Collins Investment Partners LP</p><!-- [2026-11-30] Ido: hero co-brand, exact wording; the logo blocks lower down stay -->
     </div>
   </div>
 </section>
@@ -480,42 +492,40 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
     </div>
     <div class="cal-card rv" data-quiz-card>
 <form class="quiz" data-lumara-quiz data-cal-host="calInline" action="#" autocomplete="on">
-  <div class="q-progress" aria-hidden="true"><span class="q-bar"><i data-q-bar></i></span><span class="q-count" data-q-count></span></div>
-  <div class="q-row q-step" data-step="1">
-    <label class="q-q" for="q-name">What is your name?</label>
+  <div class="q-row">
+    <label class="q-q" for="q-name">Full name</label>
     <input id="q-name" name="name" type="text" autocomplete="name" required maxlength="120" placeholder="Full name">
     <span class="q-err" data-err="name" aria-live="polite"></span>
   </div>
-  <div class="q-row q-step" data-step="2">
-    <label class="q-q" for="q-email">What is your email?</label>
+  <div class="q-row">
+    <label class="q-q" for="q-email">Email</label>
     <input id="q-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="160" placeholder="you@example.com">
     <span class="q-err" data-err="email" aria-live="polite"></span>
   </div>
-  <div class="q-row q-step" data-step="3">
-    <label class="q-q" for="q-phone">What is your phone number?</label>
+  <div class="q-row">
+    <label class="q-q" for="q-phone">Phone</label>
     <input id="q-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required maxlength="24" placeholder="(555) 123-4567">
     <span class="q-err" data-err="phone" aria-live="polite"></span>
   </div>
-  <fieldset class="q-row q-step" data-step="4">
-    <legend>Are you an accredited investor?</legend>
+  <fieldset class="q-row">
+    <legend class="q-q">Are you an accredited investor?</legend>
     <div class="q-opts">
       <label><input type="radio" name="accredited" value="yes" required><span>Yes</span></label>
-      <label><input type="radio" name="accredited" value="not_sure"><span>Not sure</span></label>
+      <label><input type="radio" name="accredited" value="no"><span>No</span></label>
     </div>
     <span class="q-err" data-err="accredited" aria-live="polite"></span>
   </fieldset>
-  <fieldset class="q-row q-step" data-step="5">
-    <legend>How much are you looking to invest?</legend>
+  <fieldset class="q-row">
+    <legend class="q-q">How much are you looking to invest?</legend>
     <div class="q-opts">
-      <label><input type="radio" name="invest" value="25-50k" required><span>$25K to $50K</span></label>
+      <label><input type="radio" name="invest" value="25-50k" required><span>$25K</span></label>
       <label><input type="radio" name="invest" value="50-100k"><span>$50K to $100K</span></label>
-      <label><input type="radio" name="invest" value="100k+"><span>$100K+</span></label>
+      <label><input type="radio" name="invest" value="250k+"><span>$250K+</span></label>
     </div>
     <span class="q-err" data-err="invest" aria-live="polite"></span>
-    <button class="btn q-submit" type="submit">See available times <span class="arr">→</span></button>
-    <p class="q-note">By continuing you agree to our <a href="/privacy-policy/">privacy policy</a>, including being contacted about this opportunity by phone, text and email.</p>
   </fieldset>
-  <div class="q-nav"><button class="q-back" type="button" data-q-back>← Back</button><button class="btn q-next" type="button" data-q-next>Next <span class="arr">→</span></button></div>
+  <button class="btn q-submit" type="submit">See available times <span class="arr">→</span></button>
+  <p class="q-note">By continuing you agree to our <a href="/privacy-policy/">privacy policy</a>, including being contacted about this opportunity by phone, text and email.</p>
 </form>
 <div class="cal-mount" id="calInline" hidden style="min-width:300px;"></div>
 <script src="/assets/quiz.js" defer></script>
