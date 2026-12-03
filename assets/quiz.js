@@ -1,7 +1,7 @@
 /* Lumara quiz funnel v3 [2026-12-02, one-screen form, Asana 1220918481857694; v2 2026-11-30 was one question per screen]
    Five fields on ONE screen, one submit, BEFORE the Calendly booking:
      name, email, phone (-> Calendly a3, E.164),
-     accredited (yes / no)                    -> Calendly a1 ("Yes" only)
+     accredited (yes / no)                    -> Calendly a1 ("Yes" / "No")
      invest ($25K / $50K-$100K / $250K+)      -> Calendly a2 ("at least $50,000?": "Yes" for $50K and up;
        values 25-50k / 50-100k / 250k+          [2026-12-02] not prefilled for $25K, the lead answers it)
    On a valid submit:
@@ -63,7 +63,7 @@
   function calendlyUrl(a) {
     /* encodeURIComponent, not URLSearchParams: Calendly's widget re-encodes a "+" literally ("Qa+Tester") */
     var p = [["hide_gdpr_banner", "1"], ["name", a.name], ["email", a.email]];
-    if (a.accredited === "yes") p.push(["a1", "Yes"]);   /* "Not sure": left for the lead to answer on Calendly */
+    if (a.accredited === "yes" || a.accredited === "no") p.push(["a1", a.accredited === "yes" ? "Yes" : "No"]);   /* [2026-12-02 FIX 2] always pre-mark Collins' a1 from the form */
     if (INVEST_50K[a.invest]) p.push(["a2", INVEST_50K[a.invest]]);
     p.push(["a3", a.phone]);
     new URLSearchParams(location.search).forEach(function (v, k) { if (/^utm_(source|medium|campaign|content|term)$/.test(k)) p.push([k, v]); });

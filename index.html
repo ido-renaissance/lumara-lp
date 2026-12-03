@@ -82,15 +82,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .hero .facts{margin-top:22px;font-size:16px;color:var(--dim)}
 .hero .cobrand{margin-top:14px;font-size:14px;letter-spacing:.01em;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .hero .cobrand img{display:block;width:auto;height:48px}
-/* [2026-12-02] everything centered (Ido): hero text is one centered column on a light panel over the photo; the Collins
-   logo sits in the hero under the co-brand line. #book is one centered column: heading, steps, then the form. */
-.hero-main>div{max-width:720px;margin:0 auto;text-align:center;background:rgba(255,255,255,.88);border-radius:24px;padding:36px 44px 32px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.hero .lede{margin-left:auto;margin-right:auto}
-.hero .acts{justify-content:center}
-.hero .cobrand{flex-direction:column;justify-content:center;gap:10px;margin-top:20px}
-.hero .cobrand img{height:56px}
-.hero-photo{width:100%;left:0}
-.hero-photo img{-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent 96%);mask-image:linear-gradient(180deg,#000 66%,transparent 96%)}
+/* [2026-12-02 FIX 2] Ido: hero text back to left-aligned as before (the centered card is removed). */
 
 /* logo wall */
 .wall{position:relative;border-bottom:1px solid var(--line)}
@@ -109,6 +101,9 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .stat .v{font:600 clamp(32px,3.2vw,44px)/1 var(--serif);letter-spacing:-.01em;color:var(--ink)}
 .stat .k{margin-top:10px;color:var(--dim);font-size:15.5px;line-height:1.4}
 .stat.hl .v{color:var(--blue-ink)}
+/* [2026-12-02 FIX 2] Ido: stats row tighter */
+.stat{padding:22px 20px}
+.stat .k{margin-top:6px}
 
 /* ---------- sections ---------- */
 section{position:relative;padding:112px 0}
@@ -187,6 +182,13 @@ h2.h{margin-top:12px;font:600 clamp(32px,3.6vw,48px)/1.12 var(--serif);letter-sp
 .cal-card{min-height:0}
 .cal-card.is-cal{min-height:700px}
 .cal-mount[hidden],.quiz[hidden],.quiz [hidden]{display:none}
+/* [2026-12-02 FIX 2] accredited (i) tooltip: hover/focus on desktop, tap toggles on mobile */
+.q-tip{position:relative;display:inline-block;vertical-align:middle;margin-left:4px}
+.q-tip-btn{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--blue-ink);color:var(--blue-ink);background:#fff;font:italic 600 12px/1 var(--serif);display:inline-grid;place-items:center;cursor:pointer;padding:0}
+.q-tip-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--blue-soft)}
+.q-tip-box{position:absolute;z-index:20;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);width:min(300px,80vw);padding:12px 14px;border-radius:10px;background:var(--ink);color:#fff;font:400 14px/1.45 var(--sans);text-align:left;box-shadow:0 12px 30px -12px rgba(0,0,0,.4);opacity:0;visibility:hidden;transition:opacity .15s}
+.q-tip:hover .q-tip-box,.q-tip-btn:focus-visible+.q-tip-box,.q-tip.open .q-tip-box{opacity:1;visibility:visible}
+@media (max-width:560px){.q-tip-box{left:auto;right:-8px;transform:none}}
 @media (max-width:560px){.quiz{padding:22px 18px 20px;gap:14px}.quiz .q-opts span{padding:10px 15px;font-size:15px}}
 
 
@@ -481,14 +483,8 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
 <section class="book" id="book" aria-labelledby="h-book">
   <div class="wrap grid">
     <div class="sec-head">
-      <span class="tlabel rv">Step one</span>
       <h2 class="h rv" id="h-book">Book your free <span class="accent" style="white-space:nowrap">15-minute</span> consultation</h2>
       <p class="rv">Accreditation verified, the memo on what we have room in, and answers to whatever you want to ask. No pitch, and nothing committed.</p>
-      <ul>
-        <li class="rv"><span class="no">1</span><div><b>Answer a few questions, pick a time</b><span>Then fifteen minutes on the phone or video.</span></div></li>
-        <li class="rv"><span class="no">2</span><div><b>See what we have room in</b><span>The round we bought, the price, and the terms you would hold.</span></div></li>
-        <li class="rv"><span class="no">3</span><div><b>Decide later</b><span>Nobody chases you. If it is not for you, that is the end of it.</span></div></li>
-      </ul>
     </div>
     <div class="cal-card rv" data-quiz-card>
 <form class="quiz" data-lumara-quiz data-cal-host="calInline" action="#" autocomplete="on">
@@ -508,7 +504,7 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
     <span class="q-err" data-err="phone" aria-live="polite"></span>
   </div>
   <fieldset class="q-row">
-    <legend class="q-q">Are you an accredited investor?</legend>
+    <legend class="q-q">Are you an accredited investor? <span class="q-tip"><button type="button" class="q-tip-btn" aria-label="What is an accredited investor?" aria-describedby="tip-acc" aria-expanded="false">i</button><span class="q-tip-box" role="tooltip" id="tip-acc">Income over $200K (individual) or $300K (joint) in each of the last 2 years, or $1M+ net worth excluding your primary residence.</span></span></legend>
     <div class="q-opts">
       <label><input type="radio" name="accredited" value="yes" required><span>Yes</span></label>
       <label><input type="radio" name="accredited" value="no"><span>No</span></label>
@@ -628,7 +624,7 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
       <div class="step rv"><div class="n">2</div><h3>Take your position</h3><p>E-sign and wire. Your $25,000 joins our block at the same price.</p></div>
       <div class="step rv"><div class="n">3</div><h3>Hold to the exit</h3><p>Typically 18 to 36 months to a listing or acquisition. None is promised.</p></div>
     </div>
-    <div class="cta-row rv"><button class="btn" data-book>Start with step one <span class="arr">→</span></button></div>
+    <div class="cta-row rv"><button class="btn" data-book>Book your consultation <span class="arr">→</span></button></div>
   </div>
 </section>
 
@@ -848,5 +844,11 @@ src="https://www.facebook.com/tr?id=5715042662053445&ev=PageView&noscript=1"/></
 })();
 </script>
 
+<script>/* [2026-12-02 FIX 2] accredited tooltip: tap toggles (mobile), outside tap / Esc closes */
+(function(){var t=document.querySelector('.q-tip');if(!t)return;var b=t.querySelector('.q-tip-btn');
+function set(on){t.classList.toggle('open',on);b.setAttribute('aria-expanded',on?'true':'false');}
+b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();set(!t.classList.contains('open'));});
+document.addEventListener('click',function(e){if(!t.contains(e.target))set(false);});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')set(false);});})();</script>
 </body>
 </html>
