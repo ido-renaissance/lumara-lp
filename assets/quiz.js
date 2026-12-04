@@ -15,7 +15,13 @@
    Off lumaralp.com (previews, localhost) pixel calls are logged, not sent, unless window.LUMARA_QUIZ_FORCE_PIXEL is
    true (QA stubs fbq and sets it). Nothing is stored in the browser except the once-per-booking Schedule flag.
    [2026-12-01] On a live submit the answers are also beaconed to our worker (/preipo/quiz) and, on a booking, the quiz email to
-   /preipo/booked-beacon: the middle-of-funnel follow-up for people who answer but don't book. */
+   /preipo/booked-beacon: the middle-of-funnel follow-up for people who answer but don't book.
+   [2026-12-03, card 1221146494138068, Joel (Collins) email 12-03] Collins Booking API instead of Calendly: an accredited "Yes"
+   gets OUR time picker (Collins' open times via the lumara-booking Worker, booking-api/collins-booking.mjs, which holds the key);
+   the pick is booked through Collins' partner API with investment_size = the $25,000 / $50,000-$100,000 / $250,000+ answer.
+   Calendly stays as the FALLBACK only: Worker unreachable / not deployed / no times / Collins paused, rate-limited or refusing,
+   and for an accredited "No" (Collins' API books accredited investors only). Schedule + booked-beacon fire on the API booking
+   exactly as they did on calendly.event_scheduled. Human setters keep https://book.ciplp.com/book/ido (not this form). */
 (function () {
   "use strict";
   var CALENDLY_URL = window.CALENDLY_URL || "https://calendly.com/d/cyt6-fj4-nj7/discovery-call-with-collins-investment-partners";
@@ -25,6 +31,9 @@
      Lead is built (capi/lead-capi.mjs) it reuses this same beacon and event_id. Empty = nothing leaves the browser but the pixel. */
   var CAPI_ENDPOINT = "https://comms-orchestration.renaissance-84e.workers.dev/preipo/quiz";
   var BOOKED_ENDPOINT = "https://comms-orchestration.renaissance-84e.workers.dev/preipo/booked-beacon";
+  /* [2026-12-03] the Collins booking proxy (Cloudflare Worker). Until it is deployed with the key, every call fails and the form
+     falls back to Calendly, so this line is safe to ship first. QA overrides it with window.LUMARA_BOOKING_API (a mock). */
+  var BOOKING_API = window.LUMARA_BOOKING_API !== undefined ? window.LUMARA_BOOKING_API : "https://lumara-booking.renaissance-84e.workers.dev";
   var LIVE_HOSTS = { "lumaralp.com": 1, "www.lumaralp.com": 1 };
   var INVEST_50K = { "50-100k": "Yes", "250k+": "Yes", "100k+": "Yes" };   /* Collins' a2: "at least $50,000?". Our minimum is $25,000, so
                                                               $25-50K is not prefilled (the lead answers); never prefill "Yes" for it. */
@@ -161,6 +170,96 @@
     })();
   }
 
+  /* ---- [2026-12-03] Collins Booking API: our own time picker ---------------------------------------------------------- */
+  function api(path, opts, ms) {
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, ms) : 0;
+    var o = opts || {}; o.mode = "cors"; o.credentials = "omit"; if (ctl) o.signal = ctl.signal;
+    return fetch(BOOKING_API + path, o).then(function (r) { return r.json().catch(function () { return { ok: false, outcome: "failed" }; }); })
+      .catch(function () { return { ok: false, outcome: "failed", reason: "network" }; })
+      .then(function (j) { clearTimeout(t); return j || { ok: false, outcome: "failed" }; });
+  }
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var fmtDay = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+  var fmtTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+  var fmtFull = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  var dayKey = function (d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+
+  function finishBooked(host, res) {
+    var sch = onBooked({ api: true });
+    if (window.__preipoBeacon) window.__preipoBeacon("booked-beacon", { booking: "collins_api", start_iso: res.start_iso || "" });
+    var when = res.start_iso ? fmtFull.format(new Date(res.start_iso)) : "";
+    host.querySelector(".sp").innerHTML = '<p class="sp-h">You are booked' + (when ? " for " + esc(when) : "") + '.</p>' +
+      '<p class="sp-sub">A confirmation email from Collins Investment Partners is on its way.</p>';
+    var to = window.POST_BOOKING_URL !== undefined ? window.POST_BOOKING_URL : "/confirmation-page/";
+    if (to) setTimeout(function () { window.location.href = to + (sch ? "?sch=1" : ""); }, 1200);
+  }
+
+  function openPicker(form, a, calUrl) {
+    var host = document.getElementById(form.getAttribute("data-cal-host") || "calInline");
+    if (!host || !window.fetch || !BOOKING_API) { openCalendly(form, calUrl); return; }
+    var q = window.__lumaraQuizLast || {}, fellBack = false, card = host.closest("[data-quiz-card]");
+    function fallback() { if (fellBack) return; fellBack = true; host.classList.remove("is-api"); if (card) card.classList.remove("is-api"); host.innerHTML = ""; openCalendly(form, calUrl); }
+    form.hidden = true; host.hidden = false; host.classList.add("is-api");
+    if (card) card.classList.add("is-api");
+    host.innerHTML = '<div class="sp" role="region" aria-label="Pick a time for your call">' +
+      '<p class="sp-h">Pick a time for your call with Collins Investment Partners</p>' +
+      '<p class="sp-sub sp-tz"></p><div class="sp-days" role="group" aria-label="Day"></div>' +
+      '<div class="sp-times" role="group" aria-label="Time"></div><p class="sp-msg" aria-live="polite">Loading open times...</p>' +
+      '<button class="btn sp-go" type="button" disabled>Confirm this time</button></div>';
+    host.scrollIntoView({ behavior: "smooth", block: "start" });
+    var days = host.querySelector(".sp-days"), times = host.querySelector(".sp-times"), msg = host.querySelector(".sp-msg"),
+        go = host.querySelector(".sp-go"), picked = null, byDay = {}, order = [];
+    try { host.querySelector(".sp-tz").textContent = "Times shown in your time zone (" + Intl.DateTimeFormat().resolvedOptions().timeZone + ")."; } catch (e) {}
+
+    function showDay(k) {
+      days.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
+      times.innerHTML = byDay[k].map(function (s) {
+        return '<button type="button" aria-pressed="false" data-iso="' + esc(s.iso) + '">' + esc(fmtTime.format(new Date(s.iso))) + "</button>";
+      }).join("");
+      picked = null; go.disabled = true;
+    }
+    function load(note) {
+      msg.textContent = note || "Loading open times..."; go.disabled = true; times.innerHTML = ""; days.innerHTML = "";
+      api("/lumara/collins/slots", { method: "GET" }, 30000).then(function (j) {
+        if (!j.ok || !j.slots || !j.slots.length) { fallback(); return; }
+        byDay = {}; order = [];
+        j.slots.forEach(function (s) { var k = dayKey(new Date(s.iso)); if (!byDay[k]) { byDay[k] = []; order.push(k); } byDay[k].push(s); });
+        days.innerHTML = order.map(function (k) {
+          return '<button type="button" data-k="' + k + '" aria-pressed="false">' + esc(fmtDay.format(new Date(byDay[k][0].iso))) + "</button>";
+        }).join("");
+        msg.textContent = note || ""; showDay(order[0]);
+      });
+    }
+    days.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) showDay(b.getAttribute("data-k")); });
+    times.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      times.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      picked = b.getAttribute("data-iso"); go.disabled = false; msg.textContent = "";
+    });
+    go.addEventListener("click", function () {
+      if (!picked || go.disabled) return;
+      go.disabled = true; go.textContent = "Booking..."; msg.textContent = "";
+      api("/lumara/collins/book", { method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ event_id: q.eventID || uuid(), name: a.name, email: a.email, phone: a.phone, accredited: a.accredited,
+                               invest: a.invest, start_iso: picked, website: "" }) }, 45000).then(function (j) {
+        go.textContent = "Confirm this time";
+        if (j.outcome === "booked") { finishBooked(host, j); return; }
+        if (j.outcome === "slot_taken") { load("That time was just taken. Please pick another."); return; }
+        if (j.outcome === "unknown") {   /* it may have booked: never offer a second booking */
+          host.querySelector(".sp").innerHTML = '<p class="sp-h">We are confirming your time.</p>' +
+            '<p class="sp-sub">Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you.</p>';
+          return;
+        }
+        if (j.outcome === "dry_run" && !live()) {   /* preview / QA: the Worker built the body and sent nothing */
+          if (window.console) console.info("[lumara-quiz] dry run, nothing booked:", j.request);
+          q.dryRun = j.request; msg.textContent = "Test only: nothing was booked."; return;
+        }
+        fallback();   /* paused, rate-limited, refused, auth, failed, or a dry-run Worker on the live site */
+      });
+    });
+    load();
+  }
+
   function wire(form) {
     form.setAttribute("novalidate", "");
     form.addEventListener("submit", function (e) {
@@ -180,7 +279,7 @@
       var eventID = uuid(), url = calendlyUrl(a);
       var sent = fireLead(a, eventID);
       window.__lumaraQuizLast = { eventID: eventID, calendlyUrl: url, pixelSent: sent, answers: answers(a), email: a.email };
-      openCalendly(form, url);
+      if (BOOKING_API && a.accredited === "yes") openPicker(form, a, url); else openCalendly(form, url);
     });
     /* clear an error while the visitor types or picks ("input"), never on blur ("change"): a blur-time clear shifts the
        layout under the pointer and the first click on the submit button misses it. */
@@ -191,6 +290,6 @@
 
   function init() { document.querySelectorAll("form[data-lumara-quiz]").forEach(wire); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  window.__lumaraQuiz = { phoneE164: phoneE164, calendlyUrl: calendlyUrl, onBooked: onBooked };
+  window.__lumaraQuiz = { phoneE164: phoneE164, calendlyUrl: calendlyUrl, onBooked: onBooked, bookingApi: BOOKING_API };
   window.__lumaraOnBooked = onBooked;
 })();

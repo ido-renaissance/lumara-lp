@@ -57,6 +57,20 @@ h1{font:600 clamp(26px,5vw,36px)/1.2 var(--serif);text-align:center}
 .cal-card{min-height:0}
 .cal-card.is-cal{min-height:700px}
 .cal-mount[hidden],.quiz[hidden],.quiz [hidden]{display:none}
+/* [2026-12-03] Collins Booking API time picker (assets/quiz.js openPicker) */
+.cal-card.is-api{min-height:0}
+.cal-mount.is-api,.book .cal-mount.is-api{height:auto!important;min-height:0;scroll-margin-top:88px}
+.sp{padding:28px 26px 24px;display:grid;gap:14px;text-align:center;color:var(--ink)}
+.sp .sp-h{font:600 20px/1.3 var(--serif);margin:0}
+.sp .sp-sub{font-size:14px;color:var(--faint);margin:0}
+.sp .sp-days,.sp .sp-times{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.sp .sp-days button,.sp .sp-times button{font:500 15px var(--sans);padding:10px 16px;border:1.5px solid var(--line-2);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}
+.sp .sp-times button{min-width:96px}
+.sp button[aria-pressed=true]{border-color:var(--blue-ink);background:var(--blue-ink);color:#fff}
+.sp button:focus-visible{outline:none;box-shadow:0 0 0 3px var(--blue-soft)}
+.sp .sp-msg{font-size:14px;color:var(--ink);margin:0;min-height:1.2em}
+.sp .sp-go{width:100%;justify-content:center}
+.sp .sp-go[disabled]{opacity:.55;cursor:not-allowed}
 @media (max-width:560px){.quiz{padding:22px 18px 20px;gap:14px}.quiz .q-opts span{padding:10px 15px;font-size:15px}}
 
 @media (max-width:700px){.cal-mount,.cal-mount iframe{height:1000px!important}}
