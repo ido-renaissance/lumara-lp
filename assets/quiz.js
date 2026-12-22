@@ -6,7 +6,7 @@
        values 25-50k / 50-100k / 250k+          [2026-12-02] not prefilled for $25K, the lead answers it)
    On a valid submit:
      1. Meta Lead fires ONCE, here, with an eventID (fbq track Lead -> both pixels inited on the page; Brian's dataset is
-        "Lumara LP" 5715042662053445). The same eventID goes to the CAPI endpoint (when CAPI_ENDPOINT is set) so Meta
+        "Lumara (AdScale)" 1185212467290713). The same eventID goes to the CAPI endpoint (when CAPI_ENDPOINT is set) so Meta
         dedupes browser + server.
      2. Collins' Calendly event opens INLINE with name, email, a1, a2, a3 and the landing page's utm_* prefilled; if
         widget.js is blocked, the browser goes to the same URL instead.
