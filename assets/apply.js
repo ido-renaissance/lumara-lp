@@ -14,7 +14,7 @@
   var CALENDLY = "https://calendly.com/d/cyt6-fj4-nj7/discovery-call-with-collins-investment-partners";
   var Q = new URLSearchParams(location.search), UTM = {};
   Q.forEach(function (v, k) { if (/^utm_(source|medium|campaign|content|term|id)$/.test(k) || k === "fbclid") UTM[k] = v; });
-  var A = { acc: "", inv: "" }, lead = null, eventID = uuid(), step = 1, picked = null, byDay = {}, order = [], booked = false;
+  var finished = false, started = false, A = { acc: "", inv: "" }, lead = null, eventID = uuid(), step = 1, picked = null, byDay = {}, order = [], booked = false;
   var $ = function (id) { return document.getElementById(id); };
 
   function uuid() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : "la-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12); }
@@ -27,8 +27,17 @@
     catch (e) { try { navigator.sendBeacon(url, new Blob([body], { type: "text/plain" })); } catch (e2) {} }
   }
   function fb(ev, data, id) {
-    if (LIVE && typeof window.fbq === "function") window.fbq("track", ev, data || {}, id ? { eventID: id } : undefined);
+    if ((LIVE || Q.get("pixeltest") === "1") && typeof window.fbq === "function") window.fbq("track", ev, data || {}, id ? { eventID: id } : undefined);
     else if (window.console) console.info("[lumara-apply] preview, Meta " + ev + " not sent", data || {}, id || "");
+  }
+  /* Server-side Meta events (Conversions API): OFF until Felipe's CAPI token exists on the server. The token never lives in this repo or the
+     browser: a worker/endpoint holds it and hashes the user data. To turn on, set window.LUMARA_CAPI_URL (or the const below) to that endpoint.
+     Same event_id as the browser pixel event, so Meta dedupes the two. Empty = nothing is sent. */
+  var CAPI_URL = window.LUMARA_CAPI_URL || "";
+  function capi(name, id, user) {
+    if (!CAPI_URL || !LIVE) return;
+    post(CAPI_URL, { event_name: name, event_id: id, event_time: Math.floor(Date.now() / 1000), event_source_url: location.href, action_source: "website",
+                     fbp: cookie("_fbp"), fbc: cookie("_fbc"), fbclid: Q.get("fbclid") || "", user: user || {} });
   }
   function base(extra) {
     var o = { source: "lumara_apply", event_id: eventID, event_source_url: location.href, fbp: cookie("_fbp"), fbc: cookie("_fbc"),
@@ -49,18 +58,18 @@
   function show(n) {
     ["s1", "s2", "s3", "s4", "sNo", "sDone"].forEach(function (id) { $(id).hidden = true; });
     var map = { 1: "s1", 2: "s2", 3: "s3", 4: "s4", no: "sNo", done: "sDone" };
-    $(map[n]).hidden = false; step = n;
+    $(map[n]).hidden = false; step = n; if (n === "done" || n === "no") { finished = true; var st0 = $("sticky"); if (st0) st0.classList.remove("on"); }
     var num = typeof n === "number";
     $("prog").hidden = !num; if (num) { $("pn").textContent = "Step " + n + " of 4"; $("prog").querySelectorAll(".pips i").forEach(function (p, i) { p.className = i < n ? "on" : ""; }); }
     $("back").hidden = !(n === 2 || n === 3);
-    var c = $("apply"); if (c.getBoundingClientRect().top < 0 || n === 4) c.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (started) $("apply").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /* ---- step 1 / 2: qualify ---- */
   function notQualified(reason) {
     $("noP").textContent = reason === "acc"
-      ? "Our opportunities are open to accredited investors only, so we can't set up a call right now."
-      : "Our minimum is $25,000, so we can't set up a call right now.";
+      ? "Our opportunities are open to accredited investors only, so we are not able to set up a call right now."
+      : "Our minimum is $25,000, so we are not able to set up a call right now.";
     show("no");
     /* stored + flagged, no contact details collected */
     post(STORE, base({ qualified: false, not_qualified_reason: reason === "acc" ? "not_accredited" : "under_minimum",
@@ -90,6 +99,7 @@
     form.setAttribute("data-sent", "1");
     lead = { name: name, email: email, phone: phone };
     fb("Lead", { content_name: "Lumara apply", accredited: "yes", invest_range: "25-50k" }, eventID);
+    capi("Lead", eventID, { name: name, email: email, phone: phone });
     post(STORE, base({ qualified: true, name: name, email: email, phone: phone, accredited: "yes", invest: "25-50k" }));
     show(4); loadSlots();
   });
@@ -129,14 +139,12 @@
   function ymd(iso) { var p = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso)), o = {}; p.forEach(function (x) { o[x.type] = x.value; }); return o.year + "-" + o.month + "-" + o.day; }
   function paintTz() {
     $("tz").innerHTML = "Times shown in <b>" + esc(tzLabel(tz)) + "</b>";
-    var seg = $("seg");
-    if (sameAsET) { seg.hidden = true; return; }
-    seg.hidden = false;
-    seg.innerHTML = '<button type="button" data-z="' + esc(myTz) + '" aria-pressed="' + (tz === myTz) + '">My time</button><button type="button" data-z="' + ET + '" aria-pressed="' + (tz === ET) + '">Eastern Time</button>';
+    var sw = $("seg");
+    if (sameAsET) { sw.hidden = true; return; }
+    sw.hidden = false; sw.textContent = tz === ET ? "Show in my time" : "Show in Eastern Time";
   }
-  $("seg").addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b) return;
-    tz = b.getAttribute("data-z"); paintTz(); regroup(picked ? ymd(picked) : null);
+  $("seg").addEventListener("click", function () {
+    tz = tz === ET ? myTz : ET; paintTz(); regroup(picked ? ymd(picked) : null);
   });
   var allSlots = [], selDay = null;
   function regroup(keep) {
@@ -197,23 +205,80 @@
                              start_iso: picked, website: "", utm: UTM, fbclid: Q.get("fbclid") || "" }) }, 45000).then(function (j) {
       if (j.outcome === "booked") { done(j); return; }
       if (j.outcome === "slot_taken") { go.textContent = "Confirm my time"; loadSlots("That time was just taken. Please pick another."); return; }
-      if (j.outcome === "unknown") { $("doneP").textContent = "We are confirming your time. Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you."; $("sDone").querySelector(".q").textContent = "Almost done"; show("done"); return; }
+      if (j.outcome === "unknown") { $("doneWho").textContent = "We are confirming your time. Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you."; $("sDone").querySelector(".q").textContent = "Almost done"; $("doneWhen").textContent = ""; $("gcal").hidden = true; $("ics").hidden = true; show("done"); return; }
       fallback();
     });
   });
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function icsDate(d) { return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00Z"; }
   function done(j) {
     booked = true;
     var sid = "sch-" + eventID, when = j.start_iso ? fFullTz(j.start_iso) : "";
     fb("Schedule", { content_name: "Lumara discovery call" }, sid);
+    capi("Schedule", sid, { name: lead.name, email: lead.email, phone: lead.phone });
     post(BOOKED, { invitee_email: lead.email, quiz_event_id: eventID, source: "lumara_apply", booking: "collins_api", start_iso: j.start_iso || "" });
-    $("doneP").innerHTML = (when ? "<b>" + esc(when) + "</b><br>" : "") + "An advisor from Collins Investment Partners will call you at the number you gave. A confirmation email is on its way." + (j.mock ? "<br><br><i>Preview only: nothing was booked.</i>" : "");
+    $("doneWhen").textContent = when;
+    if (j.start_iso) {
+      var st = new Date(j.start_iso), en = new Date(st.getTime() + 15 * 6e4), title = "15-minute call with Collins Investment Partners (Lumara)";
+      $("gcal").href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(title) + "&dates=" + icsDate(st) + "/" + icsDate(en) + "&details=" + encodeURIComponent("An advisor will call the mobile number you provided.");
+      $("ics").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lumara//Apply//EN", "BEGIN:VEVENT", "UID:" + eventID + "@lumaralp.com", "DTSTAMP:" + icsDate(new Date()),
+        "DTSTART:" + icsDate(st), "DTEND:" + icsDate(en), "SUMMARY:" + title, "DESCRIPTION:An advisor will call the mobile number you provided.", "END:VEVENT", "END:VCALENDAR"].join("\r\n"));
+    } else { $("gcal").hidden = true; $("ics").hidden = true; }
+    if (j.mock) $("doneWho").textContent += " (Preview only: nothing was booked.)";
     show("done");
-    if (LIVE) setTimeout(function () { location.href = "/confirmation-page/?sch=1"; }, 1800);
   }
 
   /* ---- load ---- */
   if (!LIVE) $("pv").hidden = false;
   fb("ViewContent", { content_name: "Lumara apply", content_category: "pre-IPO" });
   post(STORE.replace("/quiz", "/visit"), base({ kind: "apply_view" }));
+  /* ---- funnel chrome: CTA scroll, sticky CTA, VSL ---- */
+  function toForm() { started = true; $("apply").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  document.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", toForm); });
+  $("mis").addEventListener("click", function () { A.acc = ""; A.inv = ""; show(1); });
+  /* floating "Book your 15-min call": shown only when no other booking CTA is on screen. Hidden while the form card, the closing card or the
+     footer is in view, while any in-page "Book your consultation" button is fully visible, near the very top, and after a booking / decline. */
+  (function () {
+    var st = $("sticky"), ticking = false;
+    function inView(el, full) { var r = el.getBoundingClientRect(), vh = window.innerHeight || 800; return full ? (r.top >= 0 && r.bottom <= vh && r.height > 0) : (r.bottom > 0 && r.top < vh && r.height > 0); }
+    function update() {
+      ticking = false;
+      var hide = finished || window.scrollY < 120;
+      if (!hide) { ["apply", "closing-card"].forEach(function (id) { var e = $(id); if (e && inView(e, false)) hide = true; }); }
+      if (!hide) { var f = document.querySelector("footer"); if (f && inView(f, false)) hide = true; }
+      if (!hide) { var bs = document.querySelectorAll("[data-go]"); for (var i = 0; i < bs.length; i++) { if (st.contains(bs[i]) || bs[i].closest(".bar")) continue; if (inView(bs[i], true)) { hide = true; break; } } }
+      st.classList.toggle("on", !hide);
+    }
+    function req() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+    addEventListener("scroll", req, { passive: true }); addEventListener("resize", req); setTimeout(update, 300);
+    window.__pillUpdate = update;
+  })();
+  var VSL_SRC = window.LUMARA_VSL_SRC || (LIVE ? "/vsl-main.mp4" : "https://lumaralp.com/vsl-main.mp4"), vid = $("vid"), pl = $("play");
+  function startVideo(muted) {
+    if (!vid.getAttribute("src")) vid.src = VSL_SRC;
+    vid.hidden = false; $("poster").hidden = true; pl.hidden = true; vid.controls = true; vid.muted = !!muted;
+    var p = vid.play(); if (p && p.catch) p.catch(function () { vid.controls = true; });
+  }
+  pl.addEventListener("click", function () { startVideo(false); });
+  /* scroll reveal: never leave a section invisible. Reveal anything in or above the viewport on every scroll/resize (so a fast scroll or
+     anchor jump that skips an element still reveals it), plus an IntersectionObserver and a timed sweep as backups. */
+  (function () {
+    var els = [].slice.call(document.querySelectorAll(".hp .rv"));
+    function sweep() { var vh = window.innerHeight || 800; els = els.filter(function (e) { if (e.getBoundingClientRect().top < vh * 1.05) { e.classList.add("in"); return false; } return true; }); if (!els.length) { removeEventListener("scroll", sweep); removeEventListener("resize", sweep); } }
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+    addEventListener("scroll", sweep, { passive: true }); addEventListener("resize", sweep);
+    if (window.IntersectionObserver) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -4% 0px" }); els.forEach(function (e) { io.observe(e); }); }
+    setTimeout(sweep, 600); setTimeout(sweep, 2000);
+    setTimeout(function () { document.querySelectorAll(".hp .rv:not(.in)").forEach(function (e) { if (e.getBoundingClientRect().top < (window.innerHeight || 800)) e.classList.add("in"); }); }, 4000);
+  })();
+  (function () {
+    var ph = document.querySelector('input[name="phone"]'); if (!ph) return;
+    ph.addEventListener("input", function () {
+      var v = ph.value, plus = /^\s*\+/.test(v); if (plus) return; /* international: leave as typed */
+      var d = v.replace(/\D/g, ""); if (d.length === 11 && d[0] === "1") d = d.slice(1); d = d.slice(0, 10);
+      var o = d; if (d.length > 6) o = "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6); else if (d.length > 3) o = "(" + d.slice(0, 3) + ") " + d.slice(3); else if (d.length > 0 && d.length === 3) o = "(" + d;
+      ph.value = o;
+    });
+  })();
   window.__lumaraApply = { phoneE164: phoneE164 };
 })();
