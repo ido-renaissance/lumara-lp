@@ -230,7 +230,7 @@
     $("sDone").querySelector(".q").textContent = "Test passed, nothing was booked"; $("doneWhen").textContent = fFullTz(picked);
     $("doneWho").textContent = "Test email, so Collins was not contacted. A real lead gets booked here. Collins would receive: " +
       [r.investment_size, "income " + r.annual_income, "net worth " + r.net_worth, "invested before: " + r.invested_before].join(", ") + ".";
-    $("sDone").querySelector(".next").hidden = true; $("gcal").parentNode.hidden = true; show("done");
+    $("sDone").querySelector(".next").style.display = "none"; $("gcal").parentNode.style.display = "none"; show("done");
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function icsDate(d) { return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00Z"; }
