@@ -82,6 +82,12 @@
   function answers(a) {   /* the two qualifying answers, no PII: safe for the browser pixel */
     return { accredited: a.accredited, invest_range: a.invest };
   }
+  /* [2026-12-24] server-side Meta event through the lumara-booking Worker, same event_id as the pixel (Meta dedupes) */
+  function capi(name, id, a, custom) {
+    if (!BOOKING_API || !a || !a.email) return;
+    post(BOOKING_API + "/lumara/capi", { event_name: name, event_id: id, event_source_url: location.href, fbp: cookie("_fbp"), fbc: cookie("_fbc"),
+      fbclid: new URLSearchParams(location.search).get("fbclid") || "", user: { name: a.name, email: a.email, phone: a.phone }, custom: custom || {} });
+  }
   function fireLead(a, eventID) {
     var data = answers(a); data.content_name = "Lumara quiz";
     var on = live();
@@ -90,6 +96,7 @@
     } else if (window.console) {
       console.info("[lumara-quiz] preview host, Lead not sent:", data, { eventID: eventID });
     }
+    if (on) capi("Lead", eventID, a, data);
     if (on && CAPI_ENDPOINT) {
       post(CAPI_ENDPOINT, { event_id: eventID, event_source_url: location.href, name: a.name, email: a.email, phone: a.phone,
                             accredited: a.accredited, invest: a.invest,
@@ -112,6 +119,7 @@
     if (live() && q.email) post(BOOKED_ENDPOINT, { invitee_email: q.email, quiz_event_id: q.eventID || "", source: "lumara_quiz" });
     if (live() && typeof window.fbq === "function") {
       window.fbq("track", "Schedule", data, { eventID: eventID });
+      capi("Schedule", eventID, q.lead, data);
       try { sessionStorage.setItem("lp_schedule_fired", "1"); } catch (e) {}
       q.scheduleSent = true;
       return true;
@@ -241,7 +249,8 @@
       go.disabled = true; go.textContent = "Booking..."; msg.textContent = "";
       api("/lumara/collins/book", { method: "POST", headers: { "Content-Type": "text/plain" },
         body: JSON.stringify({ event_id: q.eventID || uuid(), name: a.name, email: a.email, phone: a.phone, accredited: a.accredited,
-                               invest: a.invest, start_iso: picked, website: "" }) }, 45000).then(function (j) {
+                               invest: a.invest, annual_income: a.income, net_worth: a.worth, invested_before: a.before,
+                               start_iso: picked, website: "" }) }, 45000).then(function (j) {
         go.textContent = "Confirm this time";
         if (j.outcome === "booked") { finishBooked(host, j); return; }
         if (j.outcome === "slot_taken") { load("That time was just taken. Please pick another."); return; }
@@ -250,14 +259,37 @@
             '<p class="sp-sub">Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you.</p>';
           return;
         }
-        if (j.outcome === "dry_run" && !live()) {   /* preview / QA: the Worker built the body and sent nothing */
+        if (j.outcome === "dry_run" && (!live() || j.dry_reason === "test_email")) {   /* preview / QA: the Worker built the body and sent nothing */
           if (window.console) console.info("[lumara-quiz] dry run, nothing booked:", j.request);
-          q.dryRun = j.request; msg.textContent = "Test only: nothing was booked."; return;
+          q.dryRun = j.request; msg.textContent = "Test passed: this is a test email, so nothing was booked. A real lead gets booked here."; return;
         }
         fallback();   /* paused, rate-limited, refused, auth, failed, or a dry-run Worker on the live site */
       });
     });
-    load();
+    askDetails(host, a, load);
+  }
+
+  /* [2026-12-24, Ido] the three answers Collins asks every investor for, asked before the times. Sent as given; never filled in for the lead. */
+  var DETAILS = [
+    ["income", "Annual income", ["Under $100k", "$100k–$200k", "$200k–$300k", "$300k–$500k", "$500k–$1M", "$1M+"]],
+    ["worth", "Net worth, not counting your home", ["Under $500k", "$500k–$1M", "$1M–$2.5M", "$2.5M–$5M", "$5M–$10M", "$10M+"]],
+    ["before", "Have you invested in private companies before?", ["Yes", "No"]]];
+  function askDetails(host, a, next) {
+    var sp = host.querySelector(".sp"), f = document.createElement("form");
+    f.className = "sp"; f.noValidate = true; f.setAttribute("aria-label", "Three quick questions for your advisor");
+    f.innerHTML = '<p class="sp-h">Three quick questions for your advisor</p><p class="sp-sub">These go to Collins Investment Partners before the call.</p>' +
+      DETAILS.map(function (d) {
+        return '<label style="display:block;margin:14px 0 0;font-weight:600;font-size:15px">' + d[1] + '<select name="' + d[0] +
+          '" style="display:block;width:100%;min-height:50px;margin-top:6px;padding:0 12px;font:inherit;font-weight:400;font-size:17px;color:inherit;background-color:#fff;border:1.5px solid #c3ccd6;border-radius:10px">' +
+          '<option value="">Choose one</option>' + d[2].map(function (o) { return "<option>" + esc(o) + "</option>"; }).join("") + "</select></label>";
+      }).join("") + '<p class="sp-msg" aria-live="polite"></p><button class="btn sp-next" type="submit">See available times</button>';
+    sp.style.display = "none"; host.insertBefore(f, sp);   /* .sp is display:grid, so [hidden] would not hide it */
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); var bad = null;
+      DETAILS.forEach(function (d) { a[d[0]] = d[0] === "before" ? f.elements[d[0]].value.toLowerCase() : f.elements[d[0]].value; if (!a[d[0]] && !bad) bad = f.elements[d[0]]; });
+      if (bad) { f.querySelector(".sp-msg").textContent = "Please answer all three."; bad.focus(); return; }
+      host.removeChild(f); sp.style.display = ""; next();
+    });
   }
 
   function wire(form) {
@@ -278,7 +310,7 @@
       if (btn) { btn.disabled = true; btn.textContent = "Opening the calendar..."; }
       var eventID = uuid(), url = calendlyUrl(a);
       var sent = fireLead(a, eventID);
-      window.__lumaraQuizLast = { eventID: eventID, calendlyUrl: url, pixelSent: sent, answers: answers(a), email: a.email };
+      window.__lumaraQuizLast = { eventID: eventID, calendlyUrl: url, pixelSent: sent, answers: answers(a), email: a.email, lead: a };
       if (BOOKING_API && a.accredited === "yes") openPicker(form, a, url); else openCalendly(form, url);
     });
     /* clear an error while the visitor types or picks ("input"), never on blur ("change"): a blur-time clear shifts the

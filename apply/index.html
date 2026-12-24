@@ -41,11 +41,11 @@ img,svg{display:block;max-width:100%}a{color:inherit}button{font:inherit;cursor:
 @media (prefers-reduced-motion:reduce){.step{animation:none}.pips i{transition:none}}
 .q{font:600 23px/1.25 var(--serif);margin-bottom:6px}
 .help{font-size:15px;color:var(--faint);margin-bottom:18px}
-.yn{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:12px}.yn.amt .btn{padding:17px 12px;font-size:17px;line-height:1.2}@media (max-width:420px){.yn.amt{grid-template-columns:1fr}}
 .fld{display:grid;gap:5px;margin-bottom:13px}.fld label{font-weight:600;font-size:15px}
 .fld input{width:100%;font:400 17px var(--sans);color:var(--ink);background:#fff;border:1.5px solid var(--line-2);border-radius:10px;padding:14px;min-height:52px}
 .fld input:focus-visible{outline:none;border-color:var(--blue-ink);box-shadow:0 0 0 3px var(--blue-soft)}
-.fld input[aria-invalid=true]{border-color:var(--err)}.err{color:var(--err);font-size:14px}.err:empty{display:none}
+.fld select{width:100%;font:400 17px var(--sans);color:var(--ink);background-color:#fff;border:1.5px solid var(--line-2);border-radius:10px;padding:0 12px;min-height:52px}.fld select:focus-visible{outline:none;border-color:var(--blue-ink);box-shadow:0 0 0 3px var(--blue-soft)}.fld select[aria-invalid=true],.fld input[aria-invalid=true]{border-color:var(--err)}.err{color:var(--err);font-size:14px}.err:empty{display:none}
 .note{font-size:13px;color:var(--faint);line-height:1.45;margin-top:12px;text-align:center}.note a{color:var(--blue-ink);text-decoration:underline}
 .back{color:var(--blue-ink);font-weight:500;font-size:14px;padding:6px 0;margin-top:10px}.back[hidden]{display:none}
 .tzbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:14px;font-size:14px;color:var(--ink-2)}
@@ -229,7 +229,7 @@ fbq('init', '1185212467290713');fbq('track','PageView');
 <h2 class="band-h" id="h-book">Book your 15&#8209;min free consultation</h2>
 <section class="card" id="apply" aria-label="Book your call">
     <div id="pv" class="preview" hidden>Preview build: times are sample times and nothing is booked or sent.</div>
-    <div class="prog" id="prog"><span id="pn">Step 1 of 4</span><span class="pips"><i class="on"></i><i></i><i></i><i></i></span></div>
+    <div class="prog" id="prog"><span id="pn">Step 1 of 5</span><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i></span></div>
 
     <div class="step" id="s1">
       <h2 class="q">Are you an accredited investor?</h2>
@@ -238,9 +238,9 @@ fbq('init', '1185212467290713');fbq('track','PageView');
     </div>
 
     <div class="step" id="s2" hidden>
-      <h2 class="q">Are you able to invest $25,000 or more?</h2>
+      <h2 class="q">How much are you looking to invest?</h2>
       <p class="help">$25,000 is the minimum. Investments are held through an SPV.</p>
-      <div class="yn"><button class="btn alt" type="button" data-a="inv" data-v="yes">Yes</button><button class="btn alt" type="button" data-a="inv" data-v="no">No</button></div>
+      <div class="yn amt"><button class="btn alt" type="button" data-a="inv" data-v="25-50k">$25,000</button><button class="btn alt" type="button" data-a="inv" data-v="50-100k">$50,000 to $100,000</button><button class="btn alt" type="button" data-a="inv" data-v="250k+">$250,000+</button><button class="btn alt" type="button" data-a="inv" data-v="no">Less than $25,000</button></div>
     </div>
 
     <form class="step" id="s3" hidden novalidate autocomplete="on">
@@ -250,11 +250,20 @@ fbq('init', '1185212467290713');fbq('track','PageView');
       <div class="fld"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" inputmode="email" maxlength="160" required><span class="err" data-err="email" aria-live="polite"></span></div>
       <div class="fld"><label for="f-phone">Mobile phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" enterkeyhint="done" inputmode="tel" maxlength="24" placeholder="(555) 123-4567" required><span class="err" data-err="phone" aria-live="polite"></span></div>
       <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
-      <button class="btn" type="submit">See available times</button>
+      <button class="btn" type="submit">Continue</button>
       <p class="note">By continuing you agree to our <a href="/privacy-policy/">privacy policy</a> and <a href="/terms/">terms</a>, and to being contacted about this opportunity by phone, text and email. Message and data rates may apply.</p>
     </form>
 
-    <div class="step" id="s4" hidden>
+    <form class="step" id="s4" hidden novalidate>
+      <h2 class="q">Three quick questions for your advisor</h2>
+      <p class="help">These go to your advisor at Collins Investment Partners before the call.</p>
+      <div class="fld"><label for="f-income">Annual income</label><select id="f-income" name="income" required><option value="">Choose one</option><option>Under $100k</option><option>$100k–$200k</option><option>$200k–$300k</option><option>$300k–$500k</option><option>$500k–$1M</option><option>$1M+</option></select><span class="err" data-err="income" aria-live="polite"></span></div>
+      <div class="fld"><label for="f-worth">Net worth, not counting your home</label><select id="f-worth" name="worth" required><option value="">Choose one</option><option>Under $500k</option><option>$500k–$1M</option><option>$1M–$2.5M</option><option>$2.5M–$5M</option><option>$5M–$10M</option><option>$10M+</option></select><span class="err" data-err="worth" aria-live="polite"></span></div>
+      <div class="fld"><label for="f-before">Have you invested in private companies before?</label><select id="f-before" name="before" required><option value="">Choose one</option><option value="yes">Yes</option><option value="no">No</option></select><span class="err" data-err="before" aria-live="polite"></span></div>
+      <button class="btn" type="submit">See available times</button>
+    </form>
+
+    <div class="step" id="s5" hidden>
       <h2 class="q">Pick a time for your 15-minute call</h2>
       <div class="tzbar"><span id="tz"></span><button class="tzsw" id="seg" type="button" hidden></button></div>
       <div class="cal" id="cal" hidden>

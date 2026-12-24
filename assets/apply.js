@@ -30,14 +30,13 @@
     if ((LIVE || Q.get("pixeltest") === "1") && typeof window.fbq === "function") window.fbq("track", ev, data || {}, id ? { eventID: id } : undefined);
     else if (window.console) console.info("[lumara-apply] preview, Meta " + ev + " not sent", data || {}, id || "");
   }
-  /* Server-side Meta events (Conversions API): OFF until Felipe's CAPI token exists on the server. The token never lives in this repo or the
-     browser: a worker/endpoint holds it and hashes the user data. To turn on, set window.LUMARA_CAPI_URL (or the const below) to that endpoint.
-     Same event_id as the browser pixel event, so Meta dedupes the two. Empty = nothing is sent. */
-  var CAPI_URL = window.LUMARA_CAPI_URL || "";
-  function capi(name, id, user) {
+  /* Server-side Meta events (Conversions API) [2026-12-24]: the lumara-booking Worker holds the token, hashes the user data and sends them
+     (capi/lead-capi.mjs). Same event_id as the browser pixel event, so Meta dedupes the two. */
+  var CAPI_URL = window.LUMARA_CAPI_URL !== undefined ? window.LUMARA_CAPI_URL : BOOKING_API + "/lumara/capi";
+  function capi(name, id, user, custom) {
     if (!CAPI_URL || !LIVE) return;
     post(CAPI_URL, { event_name: name, event_id: id, event_time: Math.floor(Date.now() / 1000), event_source_url: location.href, action_source: "website",
-                     fbp: cookie("_fbp"), fbc: cookie("_fbc"), fbclid: Q.get("fbclid") || "", user: user || {} });
+                     fbp: cookie("_fbp"), fbc: cookie("_fbc"), fbclid: Q.get("fbclid") || "", user: user || {}, custom: custom || {} });
   }
   function base(extra) {
     var o = { source: "lumara_apply", event_id: eventID, event_source_url: location.href, fbp: cookie("_fbp"), fbc: cookie("_fbc"),
@@ -56,11 +55,11 @@
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   function show(n) {
-    ["s1", "s2", "s3", "s4", "sNo", "sDone"].forEach(function (id) { $(id).hidden = true; });
-    var map = { 1: "s1", 2: "s2", 3: "s3", 4: "s4", no: "sNo", done: "sDone" };
+    ["s1", "s2", "s3", "s4", "s5", "sNo", "sDone"].forEach(function (id) { $(id).hidden = true; });
+    var map = { 1: "s1", 2: "s2", 3: "s3", 4: "s4", 5: "s5", no: "sNo", done: "sDone" };
     $(map[n]).hidden = false; step = n; if (n === "done" || n === "no") { finished = true; var st0 = $("sticky"); if (st0) st0.classList.remove("on"); }
     var num = typeof n === "number";
-    $("prog").hidden = !num; if (num) { $("pn").textContent = "Step " + n + " of 4"; $("prog").querySelectorAll(".pips i").forEach(function (p, i) { p.className = i < n ? "on" : ""; }); }
+    $("prog").hidden = !num; if (num) { $("pn").textContent = "Step " + n + " of 5"; $("prog").querySelectorAll(".pips i").forEach(function (p, i) { p.className = i < n ? "on" : ""; }); }
     $("back").hidden = !(n === 2 || n === 3);
     if (started) $("apply").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -73,7 +72,7 @@
     show("no");
     /* stored + flagged, no contact details collected */
     post(STORE, base({ qualified: false, not_qualified_reason: reason === "acc" ? "not_accredited" : "under_minimum",
-                       accredited: A.acc, invest: A.inv === "yes" ? "25-50k" : "lt-25k" }));
+                       accredited: A.acc, invest: A.inv && A.inv !== "no" ? A.inv : "lt-25k" }));
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-a]"); if (!b) return;
@@ -98,13 +97,25 @@
     if (form.elements.website.value) return;   /* honeypot */
     form.setAttribute("data-sent", "1");
     lead = { name: name, email: email, phone: phone };
-    fb("Lead", { content_name: "Lumara apply", accredited: "yes", invest_range: "25-50k" }, eventID);
-    capi("Lead", eventID, { name: name, email: email, phone: phone });
-    post(STORE, base({ qualified: true, name: name, email: email, phone: phone, accredited: "yes", invest: "25-50k" }));
-    show(4); loadSlots();
+    var ld = { content_name: "Lumara apply", accredited: "yes", invest_range: A.inv };
+    fb("Lead", ld, eventID);
+    capi("Lead", eventID, lead, ld);
+    post(STORE, base({ qualified: true, name: name, email: email, phone: phone, accredited: "yes", invest: A.inv }));
+    show(4);
   });
 
-  /* ---- step 4: times (Collins via lumara-booking Worker) ---- */
+  /* ---- step 4: the answers Collins asks every investor for. Sent as given; nothing is ever filled in for the lead [2026-12-24, Ido] ---- */
+  var det = $("s4"), D = {};
+  function detErr(n, bad) { det.querySelector('[data-err="' + n + '"]').textContent = bad ? "Please choose one." : ""; det.elements[n].setAttribute("aria-invalid", bad ? "true" : "false"); return !bad; }
+  det.addEventListener("input", function (e) { if (e.target.name) detErr(e.target.name, false); });
+  det.addEventListener("submit", function (e) {
+    e.preventDefault(); var bad = "";
+    ["income", "worth", "before"].forEach(function (n) { D[n] = det.elements[n].value; if (!detErr(n, !D[n]) && !bad) bad = n; });
+    if (bad) { det.elements[bad].focus(); return; }
+    show(5); loadSlots();
+  });
+
+  /* ---- step 5: times (Collins via lumara-booking Worker) ---- */
   function mockSlots() {   /* preview only: every 30 min, 10:00-16:30 ET (15:00-21:30 UTC in winter), weekdays, ~3 weeks, some gaps */
     var out = [], d = new Date(); d.setUTCHours(0, 0, 0, 0);
     for (var i = 1; i < 24; i++) {
@@ -201,21 +212,33 @@
     if (!picked || $("go").disabled || booked) return;
     var go = $("go"); go.disabled = true; go.textContent = "Booking..."; $("msg").textContent = "";
     api("/lumara/collins/book", { method: "POST", headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ event_id: eventID, name: lead.name, email: lead.email, phone: lead.phone, accredited: "yes", invest: "25-50k",
+      body: JSON.stringify({ event_id: eventID, name: lead.name, email: lead.email, phone: lead.phone, accredited: "yes", invest: A.inv,
+                             annual_income: D.income, net_worth: D.worth, invested_before: D.before,
                              start_iso: picked, website: "", utm: UTM, fbclid: Q.get("fbclid") || "" }) }, 45000).then(function (j) {
       if (j.outcome === "booked") { done(j); return; }
+      if (j.outcome === "dry_run" && j.dry_reason === "test_email") { testDone(j); return; }
       if (j.outcome === "slot_taken") { go.textContent = "Confirm my time"; loadSlots("That time was just taken. Please pick another."); return; }
       if (j.outcome === "unknown") { $("doneWho").textContent = "We are confirming your time. Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you."; $("sDone").querySelector(".q").textContent = "Almost done"; $("doneWhen").textContent = ""; $("gcal").hidden = true; $("ics").hidden = true; show("done"); return; }
       fallback();
     });
   });
+  /* One of our own test emails (@renaissancegrowth.io): the whole path worked and Collins was not contacted. Add ?pixeltest=1 to also send
+     the browser Schedule to Meta, to check it in Events Manager. */
+  function testDone(j) {
+    booked = true; var r = (j.request && j.request.body) || {};
+    if (Q.get("pixeltest") === "1") fb("Schedule", { content_name: "Lumara discovery call" }, "sch-" + eventID);
+    $("sDone").querySelector(".q").textContent = "Test passed, nothing was booked"; $("doneWhen").textContent = fFullTz(picked);
+    $("doneWho").textContent = "Test email, so Collins was not contacted. A real lead gets booked here. Collins would receive: " +
+      [r.investment_size, "income " + r.annual_income, "net worth " + r.net_worth, "invested before: " + r.invested_before].join(", ") + ".";
+    $("sDone").querySelector(".next").hidden = true; $("gcal").parentNode.hidden = true; show("done");
+  }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function icsDate(d) { return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00Z"; }
   function done(j) {
     booked = true;
     var sid = "sch-" + eventID, when = j.start_iso ? fFullTz(j.start_iso) : "";
     fb("Schedule", { content_name: "Lumara discovery call" }, sid);
-    capi("Schedule", sid, { name: lead.name, email: lead.email, phone: lead.phone });
+    capi("Schedule", sid, lead, { content_name: "Lumara discovery call" });
     post(BOOKED, { invitee_email: lead.email, quiz_event_id: eventID, source: "lumara_apply", booking: "collins_api", start_iso: j.start_iso || "" });
     $("doneWhen").textContent = when;
     if (j.start_iso) {
