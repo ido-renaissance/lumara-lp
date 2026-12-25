@@ -196,6 +196,10 @@ body .hp section.stories-sec{padding-top:16px}@media (min-width:900px){body .hp 
 footer{padding-bottom:calc(36px + 74px)}@media (min-width:900px){footer{padding-bottom:36px}}
 h1,.sub{overflow-wrap:break-word;max-width:100%}
 .band-h{font:600 clamp(28px,7vw,40px)/1.12 var(--serif);letter-spacing:-.012em;color:var(--ink);text-align:center;max-width:760px;margin:0 auto 22px;padding:0 8px;text-wrap:balance}
+/* the first amount sits where "Yes" was just tapped: no filled hover, so it never looks pre-selected */
+.yn.amt .btn.alt:hover{background:#fff}.yn.amt .btn.alt:active{background:var(--blue-soft)}
+/* [2026-12-25, Ido] middle story: full width like its neighbours, no empty half */
+@media (min-width:900px){.hp .story.duo{grid-column:span 6;display:grid;grid-template-columns:.9fr 1.1fr;column-gap:52px;align-items:center;padding:44px}.hp .story.duo h3{margin-top:0}}
 </style>
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
@@ -240,7 +244,7 @@ fbq('init', '1185212467290713');fbq('track','PageView');
     <div class="step" id="s2" hidden>
       <h2 class="q">How much are you looking to invest?</h2>
       <p class="help">$25,000 is the minimum. Investments are held through an SPV.</p>
-      <div class="yn amt"><button class="btn alt" type="button" data-a="inv" data-v="25-50k">$25,000</button><button class="btn alt" type="button" data-a="inv" data-v="50-100k">$50,000 to $100,000</button><button class="btn alt" type="button" data-a="inv" data-v="250k+">$250,000+</button><button class="btn alt" type="button" data-a="inv" data-v="no">Less than $25,000</button></div>
+      <div class="yn amt"><button class="btn alt" type="button" data-a="inv" data-v="no">Less than $25,000</button><button class="btn alt" type="button" data-a="inv" data-v="25-50k">$25,000-50,000</button><button class="btn alt" type="button" data-a="inv" data-v="50-100k">$50,000-100,000</button><button class="btn alt" type="button" data-a="inv" data-v="100k+">$100,000+</button></div>
     </div>
 
     <form class="step" id="s3" hidden novalidate autocomplete="on">
@@ -320,13 +324,17 @@ fbq('init', '1185212467290713');fbq('track','PageView');
   </div>
   <div class="img"><picture><source srcset="/assets/img/day-card.webp" type="image/webp"><img src="/assets/img/day-card.jpg" alt="A Falcon 9 rocket lifting off in daylight" loading="lazy" width="932" height="1400"></picture></div>
 </article>
-<article class="story rv">
+<article class="story duo rv">
+  <div>
   <div class="s-top"><img class="s-logo" src="/assets/logos/cohere.png" alt="Cohere" style="--h:22.4px" loading="lazy" decoding="async"><span class="s-pill">Held, private</span></div>
   <div class="s-big sm">$6.8B<span class="to" aria-label="to">→</span>$20B</div>
   <div class="s-cap">Entry valuation vs. reported talks</div>
+  </div>
+  <div>
   <h3>Thirteen months later, the talk is three times the price.</h3>
   <p>He came in on the August 2025 round at a $6.8 billion valuation. In September 2026 Cohere was reported to be in talks to raise at about $20 billion. Not closed, not a return, and nobody should expect it to repeat.</p>
   <div class="s-facts"><div><span>Entered</span>Aug 2025 at $6.8B</div><div><span>Reported talks</span>Sep 2026 at ~$20B</div><div><span>Status</span>Private</div></div>
+  </div>
 </article>
 <article class="story wide flip rv">
   <div class="img"><picture><source srcset="/assets/img/bezos.webp" type="image/webp"><img src="/assets/img/bezos.jpg" alt="Jeff Bezos speaking at the Amazon Spheres opening" loading="lazy" width="1200" height="1200"></picture><span class="credit">Jeff Bezos. Photo: Seattle City Council, CC BY 2.0. No endorsement implied.</span></div>

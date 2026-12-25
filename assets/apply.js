@@ -14,7 +14,7 @@
   var CALENDLY = "https://calendly.com/d/cyt6-fj4-nj7/discovery-call-with-collins-investment-partners";
   var Q = new URLSearchParams(location.search), UTM = {};
   Q.forEach(function (v, k) { if (/^utm_(source|medium|campaign|content|term|id)$/.test(k) || k === "fbclid") UTM[k] = v; });
-  var finished = false, started = false, A = { acc: "", inv: "" }, lead = null, eventID = uuid(), step = 1, picked = null, byDay = {}, order = [], booked = false;
+  var invAt = 0, finished = false, started = false, A = { acc: "", inv: "" }, lead = null, eventID = uuid(), step = 1, picked = null, byDay = {}, order = [], booked = false;
   var $ = function (id) { return document.getElementById(id); };
 
   function uuid() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : "la-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12); }
@@ -77,8 +77,8 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-a]"); if (!b) return;
     var k = b.getAttribute("data-a"), v = b.getAttribute("data-v");
-    if (k === "acc") { A.acc = v; if (v === "no") { notQualified("acc"); return; } show(2); }
-    if (k === "inv") { A.inv = v; if (v === "no") { notQualified("inv"); return; } show(3); setTimeout(function () { $("f-name").focus({ preventScroll: true }); }, 50); }
+    if (k === "acc") { A.acc = v; if (v === "no") { notQualified("acc"); return; } invAt = Date.now() + 400; show(2); }
+    if (k === "inv") { if (Date.now() < invAt) return; /* a double tap on "Yes" must not pick an amount */ A.inv = v; if (v === "no") { notQualified("inv"); return; } show(3); setTimeout(function () { $("f-name").focus({ preventScroll: true }); }, 50); }
   });
   $("back").addEventListener("click", function () { show(step === 3 ? 2 : 1); });
 
