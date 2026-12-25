@@ -112,8 +112,11 @@
     e.preventDefault(); var bad = "";
     ["income", "worth", "before"].forEach(function (n) { D[n] = det.elements[n].value; if (!detErr(n, !D[n]) && !bad) bad = n; });
     if (bad) { det.elements[bad].focus(); return; }
+    /* [2026-12-25, Ido] keep the answers on our side too, also when no time is picked (comms.preipo_event -> pam.py -> lead + portal note) */
+    post(STORE.replace("/quiz", "/visit"), base(answers({ kind: "apply_details" })));
     show(5); loadSlots();
   });
+  function answers(o) { o.annual_income = D.income; o.net_worth = D.worth; o.invested_before = D.before; return o; }
 
   /* ---- step 5: times (Collins via lumara-booking Worker) ---- */
   function mockSlots() {   /* preview only: every 30 min, 10:00-16:30 ET (15:00-21:30 UTC in winter), weekdays, ~3 weeks, some gaps */
@@ -239,7 +242,7 @@
     var sid = "sch-" + eventID, when = j.start_iso ? fFullTz(j.start_iso) : "";
     fb("Schedule", { content_name: "Lumara discovery call" }, sid);
     capi("Schedule", sid, lead, { content_name: "Lumara discovery call" });
-    post(BOOKED, { invitee_email: lead.email, quiz_event_id: eventID, source: "lumara_apply", booking: "collins_api", start_iso: j.start_iso || "" });
+    post(BOOKED, answers({ invitee_email: lead.email, quiz_event_id: eventID, source: "lumara_apply", booking: "collins_api", start_iso: j.start_iso || "", booking_id: j.booking_id || "" }));
     $("doneWhen").textContent = when;
     if (j.start_iso) {
       var st = new Date(j.start_iso), en = new Date(st.getTime() + 15 * 6e4), title = "15-minute call with Collins Investment Partners (Lumara)";
