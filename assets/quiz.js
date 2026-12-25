@@ -108,6 +108,8 @@
   /* Booking made in the inline widget. Called by the page's calendly.event_scheduled listener BEFORE it redirects;
      returns true when Schedule was sent here (the listener then adds ?sch=1 so /confirmation-page/ does not send it again). */
   var booked = false;
+  /* [2026-12-25, Ido] the three Collins answers are kept on our side too (comms.preipo_event -> pam.py -> lead), exactly as picked */
+  function withDetails(o, a) { a = a || {}; o.annual_income = a.income || ""; o.net_worth = a.worth || ""; o.invested_before = a.before || ""; return o; }
   function onBooked() {
     if (booked) return true;
     booked = true;
@@ -116,7 +118,8 @@
     q.scheduleEventID = eventID;
     /* [2026-12-01] tell our worker WHO booked (the quiz email + the quiz event_id), so the follow-up stops for them. Calendly's
        postMessage carries opaque URIs only, so the page's own booked-beacon cannot name the person. Live host only. */
-    if (live() && q.email) post(BOOKED_ENDPOINT, { invitee_email: q.email, quiz_event_id: q.eventID || "", source: "lumara_quiz" });
+    if (live() && q.email) post(BOOKED_ENDPOINT, withDetails({ invitee_email: q.email, quiz_event_id: q.eventID || "", source: "lumara_quiz",
+      booking: q.booking ? "collins_api" : "", start_iso: (q.booking && q.booking.start_iso) || "", booking_id: (q.booking && q.booking.booking_id) || "" }, q.lead));
     if (live() && typeof window.fbq === "function") {
       window.fbq("track", "Schedule", data, { eventID: eventID });
       capi("Schedule", eventID, q.lead, data);
@@ -193,6 +196,7 @@
   var dayKey = function (d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 
   function finishBooked(host, res) {
+    if (window.__lumaraQuizLast) window.__lumaraQuizLast.booking = res;
     var sch = onBooked({ api: true });
     if (window.__preipoBeacon) window.__preipoBeacon("booked-beacon", { booking: "collins_api", start_iso: res.start_iso || "" });
     var when = res.start_iso ? fmtFull.format(new Date(res.start_iso)) : "";
@@ -288,6 +292,8 @@
       e.preventDefault(); var bad = null;
       DETAILS.forEach(function (d) { a[d[0]] = d[0] === "before" ? f.elements[d[0]].value.toLowerCase() : f.elements[d[0]].value; if (!a[d[0]] && !bad) bad = f.elements[d[0]]; });
       if (bad) { f.querySelector(".sp-msg").textContent = "Please answer all three."; bad.focus(); return; }
+      if (live()) post(BOOKED_ENDPOINT.replace("/booked-beacon", "/visit"),
+        withDetails({ kind: "apply_details", source: "lumara_quiz", event_id: (window.__lumaraQuizLast || {}).eventID || "" }, a));
       host.removeChild(f); sp.style.display = ""; next();
     });
   }
