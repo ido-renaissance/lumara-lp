@@ -215,7 +215,7 @@
     if (card) card.classList.add("is-api");
     host.innerHTML = '<div class="sp" role="region" aria-label="Pick a time for your call">' +
       '<p class="sp-h">Pick a time for your call with Collins Investment Partners</p>' +
-      '<p class="sp-sub sp-tz"></p><div class="sp-days" role="group" aria-label="Day"></div>' +
+      '<p class="sp-sub sp-tz"></p><label class="sp-sub sp-another" style="display:none">None of these work? Try another date: <input class="sp-date" type="date" style="min-height:44px;padding:0 10px;font:inherit;border:1.5px solid #c3ccd6;border-radius:10px"></label><div class="sp-days" role="group" aria-label="Day"></div>' +
       '<div class="sp-times" role="group" aria-label="Time"></div><p class="sp-msg" aria-live="polite">Loading open times...</p>' +
       '<button class="btn sp-go" type="button" disabled>Confirm this time</button></div>';
     host.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -230,10 +230,20 @@
       }).join("");
       picked = null; go.disabled = true;
     }
-    function load(note) {
-      msg.textContent = note || "Loading open times..."; go.disabled = true; times.innerHTML = ""; days.innerHTML = "";
-      api("/lumara/collins/slots", { method: "GET" }, 30000).then(function (j) {
-        if (!j.ok || !j.slots || !j.slots.length) { fallback(); return; }
+    /* [2026-12-29, Collins] the times depend on this lead's own two answers, so they go with every read. A short or empty list is
+       normal for some leads: they pick another date (never Calendly, which would book them with any advisor). */
+    var date = host.querySelector(".sp-date"), seq = 0, iso = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); };
+    date.min = iso(Date.now()); date.max = iso(Date.now() + 31 * 86400000);
+    date.addEventListener("change", function () { if (date.value) load("", date.value); });
+    function load(note, day, given) {
+      var n = ++seq;
+      msg.textContent = note || "Loading open times..."; go.disabled = true; picked = null; times.innerHTML = ""; days.innerHTML = "";
+      var ask = "?" + new URLSearchParams(day ? { invested_before: a.before, net_worth: a.worth, day: day } : { invested_before: a.before, net_worth: a.worth });
+      (given && given.length ? Promise.resolve({ ok: true, slots: given }) : api("/lumara/collins/slots" + ask, { method: "GET" }, 30000)).then(function (j) {
+        if (n !== seq) return;   /* a newer date was picked meanwhile */
+        if (!j.ok || !j.slots) { fallback(); return; }
+        host.querySelector(".sp-another").style.display = day || j.slots.length <= 6 ? "" : "none";   /* a full list looks as before */
+        if (!j.slots.length) { msg.textContent = day ? "No open times that day. Please try another date." : "No open times in the next few days. Please pick another date."; return; }
         byDay = {}; order = [];
         j.slots.forEach(function (s) { var k = dayKey(new Date(s.iso)); if (!byDay[k]) { byDay[k] = []; order.push(k); } byDay[k].push(s); });
         days.innerHTML = order.map(function (k) {
@@ -257,7 +267,8 @@
                                start_iso: picked, website: "" }) }, 45000).then(function (j) {
         go.textContent = "Confirm this time";
         if (j.outcome === "booked") { finishBooked(host, j); return; }
-        if (j.outcome === "slot_taken") { load("That time was just taken. Please pick another."); return; }
+        if (j.outcome === "slot_taken") { load("That time is not open. Please pick another.", "", j.slots); return; }
+        if (j.outcome === "already_booked") { msg.textContent = "You already have a call booked with Collins Investment Partners. Please check your email for the details."; return; }
         if (j.outcome === "unknown") {   /* it may have booked: never offer a second booking */
           host.querySelector(".sp").innerHTML = '<p class="sp-h">We are confirming your time.</p>' +
             '<p class="sp-sub">Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you.</p>';
@@ -270,7 +281,7 @@
         fallback();   /* paused, rate-limited, refused, auth, failed, or a dry-run Worker on the live site */
       });
     });
-    askDetails(host, a, load);
+    askDetails(host, a, function () { load(); });
   }
 
   /* [2026-12-24, Ido] the three answers Collins asks every investor for, asked before the times. Sent as given; never filled in for the lead. */

@@ -198,10 +198,21 @@
     $("cal").hidden = true; $("times").innerHTML = ""; $("when").hidden = true; $("go").hidden = true; $("tz").parentNode.hidden = true;
     $("msg").innerHTML = 'We could not load times just now. <a href="' + esc(u) + '">Open the calendar to pick a time</a>.';
   }
-  function loadSlots(note) {
-    paintTz(); $("msg").textContent = note || "Loading open times..."; $("go").disabled = true; $("times").innerHTML = ""; $("cal").hidden = true;
-    api("/lumara/collins/slots", { method: "GET" }, 30000).then(function (j) {
-      if (!j.ok || !j.slots || !j.slots.length) { fallback(); return; }
+  /* [2026-12-29, Ido] Collins picks the advisor from the lead's own net worth + invested-before, so both go with every times read. A lead
+     matched to one advisor gets a short (or empty) list: only then a date can be asked for. Never Calendly there: it books any advisor. */
+  var SHORT = 6, loadSeq = 0, another = document.createElement("label"), etDay = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: ET }); };
+  another.hidden = true; another.className = "msg"; another.innerHTML = 'None of these work? Try another date: <input type="date" style="min-height:44px;padding:0 10px;font:inherit;border:1.5px solid #c3ccd6;border-radius:10px">';
+  $("msg").parentNode.insertBefore(another, $("msg"));
+  var anotherDate = another.querySelector("input"); anotherDate.min = etDay(Date.now()); anotherDate.max = etDay(Date.now() + 31 * 864e5);
+  anotherDate.addEventListener("change", function () { if (anotherDate.value) loadSlots("", anotherDate.value); });
+  function loadSlots(note, day, given) {
+    var n = ++loadSeq, ask = { invested_before: D.before, net_worth: D.worth }; if (day) ask.day = day;
+    paintTz(); picked = null; $("msg").textContent = note || "Loading open times..."; $("go").disabled = true; $("times").innerHTML = ""; $("when").hidden = true; $("cal").hidden = true;
+    (given && given.length ? Promise.resolve({ ok: true, slots: given }) : api("/lumara/collins/slots?" + new URLSearchParams(ask), { method: "GET" }, 30000)).then(function (j) {
+      if (n !== loadSeq) return;
+      if (!j.ok || !j.slots) { another.hidden = true; fallback(); return; }
+      another.hidden = !day && j.slots.length > SHORT;
+      if (!j.slots.length) { $("msg").textContent = day ? "No open times that day. Please try another date." : "No open times in the next few days. Please try another date."; return; }
       allSlots = j.slots; $("cal").hidden = false; $("msg").textContent = note || "Choose a highlighted day, then a time."; regroup(null);
     });
   }
@@ -220,7 +231,8 @@
                              start_iso: picked, website: "", utm: UTM, fbclid: Q.get("fbclid") || "" }) }, 45000).then(function (j) {
       if (j.outcome === "booked") { done(j); return; }
       if (j.outcome === "dry_run" && j.dry_reason === "test_email") { testDone(j); return; }
-      if (j.outcome === "slot_taken") { go.textContent = "Confirm my time"; loadSlots("That time was just taken. Please pick another."); return; }
+      if (j.outcome === "slot_taken") { go.textContent = "Confirm my time"; loadSlots("That time is not open. Please pick another.", "", j.slots); return; }
+      if (j.outcome === "already_booked") { go.textContent = "Confirm my time"; $("msg").textContent = "You already have a call booked with Collins Investment Partners. Please check your email for the details."; return; }
       if (j.outcome === "unknown") { $("doneWho").textContent = "We are confirming your time. Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you."; $("sDone").querySelector(".q").textContent = "Almost done"; $("doneWhen").textContent = ""; $("gcal").hidden = true; $("ics").hidden = true; show("done"); return; }
       fallback();
     });
