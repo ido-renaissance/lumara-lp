@@ -95,13 +95,61 @@
         ok3 = setErr("phone", phone ? "" : "Please enter a valid mobile number.");
     if (!(ok1 && ok2 && ok3)) { var bad = !ok1 ? "name" : !ok2 ? "email" : "phone"; form.elements[bad].focus(); return; }
     if (form.elements.website.value) return;   /* honeypot */
+    if (form.getAttribute("data-checking")) return;
+    /* [2026-12-30] the number gets a real check before anything is booked on it (Worker /lumara/phone/check: US format, area code,
+       numbers we know don't work, line type). A failed number is never booked: the lead types another one or continues by email.
+       The check failing to answer never blocks (fail open). */
+    form.setAttribute("data-checking", "1"); var sb = form.querySelector('button[type="submit"]'), sbt = sb ? sb.textContent : "";
+    if (sb) { sb.disabled = true; sb.textContent = "Checking..."; }
+    phoneCheck(phone, email).then(function (v) {
+      form.removeAttribute("data-checking"); if (sb) { sb.disabled = false; sb.textContent = sbt; }
+      if (v && v.ok === false) { phoneFailed(name, email, phone, v); return; }
+      contactDone(name, email, phone, v && v.verdict ? v.verdict : "");
+    });
+  });
+  function phoneCheck(phone, email) {
+    if (!LIVE) return Promise.resolve({ ok: true, verdict: "preview" });
+    return api("/lumara/phone/check", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ phone: phone, email: email }) }, 8000)
+      .then(function (j) { return j && j.ok === false && j.verdict ? j : { ok: true, verdict: (j && j.verdict) || "unknown" }; });
+  }
+  var failedPhone = null, alt = null;
+  function phoneFailed(name, email, phone, v) {
+    failedPhone = { name: name, email: email, phone: phone, verdict: v.verdict };
+    setErr("phone", v.message || "Please enter a mobile number that works."); form.elements.phone.focus();
+    if (!alt) {
+      alt = document.createElement("p"); alt.className = "msg"; alt.style.marginTop = "6px";
+      alt.innerHTML = 'No other number? <a href="#" id="byEmail">Continue by email instead</a>';
+      form.querySelector('[data-err="phone"]').parentNode.appendChild(alt);
+      alt.querySelector("a").addEventListener("click", function (e) { e.preventDefault(); if (failedPhone) emailInstead(); });
+    }
+    alt.hidden = false;
+  }
+  function contactDone(name, email, phone, verdict) {
+    if (alt) alt.hidden = true; failedPhone = null;
     form.setAttribute("data-sent", "1");
     lead = { name: name, email: email, phone: phone };
     var ld = { content_name: "Lumara apply", accredited: "yes", invest_range: A.inv };
     fb("Lead", ld, eventID);
     capi("Lead", eventID, lead, ld);
-    post(STORE, base({ qualified: true, name: name, email: email, phone: phone, accredited: "yes", invest: A.inv }));
+    post(STORE, base({ qualified: true, name: name, email: email, phone: phone, accredited: "yes", invest: A.inv, phone_check: verdict }));
     show(4);
+  }
+  /* no phone call on a failed number: we keep the answers and set the call up by email (the no-book email follow-up) */
+  function emailInstead() {
+    var x = failedPhone; failedPhone = null; form.setAttribute("data-sent", "1");
+    lead = { name: x.name, email: x.email, phone: x.phone };
+    var ld = { content_name: "Lumara apply", accredited: "yes", invest_range: A.inv };
+    fb("Lead", ld, eventID);
+    capi("Lead", eventID, lead, ld);
+    post(STORE, base({ qualified: true, name: x.name, email: x.email, phone: x.phone, accredited: "yes", invest: A.inv, phone_check: x.verdict, contact_pref: "email" }));
+    $("sDone").querySelector(".q").textContent = "Thank you"; $("doneWhen").textContent = "";
+    $("doneWho").textContent = "We will email you at " + x.email + " to set up your call with an advisor from Collins Investment Partners.";
+    $("sDone").querySelector(".next").style.display = "none"; $("gcal").parentNode.style.display = "none"; show("done");
+  }
+  /* a lead who leaves after a failed number is still kept (as before the check), flagged, without a Lead event */
+  addEventListener("pagehide", function () {
+    if (!failedPhone) return; var x = failedPhone; failedPhone = null;
+    post(STORE, base({ qualified: true, name: x.name, email: x.email, phone: x.phone, accredited: "yes", invest: A.inv, phone_check: x.verdict, left_after_phone_check: true }));
   });
 
   /* ---- step 4: the answers Collins asks every investor for. Sent as given; nothing is ever filled in for the lead [2026-12-24, Ido] ---- */
@@ -232,6 +280,7 @@
       if (j.outcome === "booked") { done(j); return; }
       if (j.outcome === "dry_run" && j.dry_reason === "test_email") { testDone(j); return; }
       if (j.outcome === "slot_taken") { go.textContent = "Confirm my time"; loadSlots("That time is not open. Please pick another.", "", j.slots); return; }
+      if (j.outcome === "phone_failed") { go.textContent = "Confirm my time"; go.disabled = false; form.removeAttribute("data-sent"); show(3); phoneFailed(lead.name, lead.email, lead.phone, { verdict: j.verdict, message: j.reason }); return; }
       if (j.outcome === "already_booked") { go.textContent = "Confirm my time"; $("msg").textContent = "You already have a call booked with Collins Investment Partners. Please check your email for the details."; return; }
       if (j.outcome === "unknown") { $("doneWho").textContent = "We are confirming your time. Please check your email for a confirmation from Collins Investment Partners. If none arrives within an hour, we will call you."; $("sDone").querySelector(".q").textContent = "Almost done"; $("doneWhen").textContent = ""; $("gcal").hidden = true; $("ics").hidden = true; show("done"); return; }
       fallback();

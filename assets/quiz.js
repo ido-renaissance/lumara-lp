@@ -268,6 +268,8 @@
         go.textContent = "Confirm this time";
         if (j.outcome === "booked") { finishBooked(host, j); return; }
         if (j.outcome === "slot_taken") { load("That time is not open. Please pick another.", "", j.slots); return; }
+        if (j.outcome === "phone_failed") {   /* [2026-12-30] the Worker refused a number that failed its check: never Calendly on it */
+          msg.textContent = (j.reason || "We could not reach that number.") + " Please re-enter the form with a mobile number that works."; return; }
         if (j.outcome === "already_booked") { msg.textContent = "You already have a call booked with Collins Investment Partners. Please check your email for the details."; return; }
         if (j.outcome === "unknown") {   /* it may have booked: never offer a second booking */
           host.querySelector(".sp").innerHTML = '<p class="sp-h">We are confirming your time.</p>' +
